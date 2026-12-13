@@ -171,12 +171,14 @@ export default function Speak({ state, health, refresh }) {
         </Reveal>
         {waiting.length > 0 && (
           <Reveal className="block">
-            <div className="eyebrow">Waiting for a price</div>
+            <div className="eyebrow">{waiting.some((x) => x.quote) ? 'Your requests' : 'Waiting for a price'}</div>
             <div style={{ marginTop: 10 }}>
               {waiting.map((x) => (
                 <div className="order-line" key={x.id}>
                   <div className="grow"><b>{x.qty} × {x.name?.en}</b>{x.name?.[l] && x.name[l] !== x.name.en && <span>{x.name[l]}</span>}</div>
-                  <span className="pill warn">Needs a price</span>
+                  {x.quote
+                    ? <div style={{ textAlign: 'right' }}><b className="num">{rs(x.quote.total)}</b><small className="hint" style={{ display: 'block' }}>{rs(x.quote.unit_price)} each{x.quote.delivery > 0 ? ` + ${rs(x.quote.delivery)} delivery` : ''}</small></div>
+                    : <span className="pill warn">Needs a price</span>}
                 </div>
               ))}
             </div>

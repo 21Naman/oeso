@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import agents, config, forecast, gnani, logistics, online, openreq
+from . import agents, config, forecast, gnani, logistics, online, openreq, quotes
 from .payments import DEPOSIT_PCT
 from .catalog import SKU_BY_ID
 from .store import store
@@ -35,6 +35,12 @@ class CommitIn(BaseModel):
     lang: str = "kn"
     deposit: bool = True
     source: str = "text"
+
+
+class QuoteIn(BaseModel):
+    unit_price: int = Field(..., ge=1, le=200000)
+    delivery: int = Field(0, ge=0, le=5000)
+    note: str = Field("", max_length=120)
 
 
 class OnlineAdd(BaseModel):
@@ -252,6 +258,22 @@ def payments():
 @app.post("/api/sim/countdown")
 def sim_countdown():
     return store.shorten_cycle(20)
+
+
+@app.post("/api/requests/{rid}/quote")
+def request_quote(rid: str, body: QuoteIn):
+    r = quotes.quote(store, rid[:16], body.unit_price, body.delivery, body.note)
+    if not r["ok"]:
+        raise HTTPException(status_code=404 if r["code"] == "NOT_FOUND" else 400, detail=r["reason"])
+    return r
+
+
+@app.post("/api/requests/{rid}/reference")
+def request_reference(rid: str):
+    r = quotes.reference(store, rid[:16])
+    if not r["ok"] and r["code"] == "NOT_FOUND":
+        raise HTTPException(status_code=404, detail=r["reason"])
+    return r
 
 
 @app.get("/api/online")

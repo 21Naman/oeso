@@ -326,37 +326,78 @@ const ago = (ts) => {
   return `${Math.floor(s / 86400)} d ago`
 }
 
-export function Requests({ state }) {
+function RequestRow({ r, state, refresh, notify, i }) {
+  const orig = r.lang && r.lang !== 'en' ? r.name?.[r.lang] : ''
+  const [unit, setUnit] = useState(r.quote ? String(r.quote.unit_price) : '')
+  const [dlv, setDlv] = useState(r.quote ? String(r.quote.delivery) : '')
+  const [busy, setBusy] = useState(false)
+  const [ref, setRef] = useState(r.reference || null)
+  const [refMsg, setRefMsg] = useState('')
+  const lookup = async () => {
+    setBusy(true); setRefMsg('')
+    try {
+      const x = await api.reference(r.id)
+      if (x.ok) setRef(x.reference); else setRefMsg(x.reason)
+    } catch (e) { setRefMsg(e.message) }
+    setBusy(false)
+  }
+  const send = async () => {
+    const u = parseInt(unit, 10), d = parseInt(dlv || '0', 10)
+    if (!(u >= 1)) { notify?.('Enter the price per piece'); return }
+    setBusy(true)
+    try { await api.quote(r.id, u, Number.isNaN(d) ? 0 : d, ''); await refresh?.(); notify?.(`Quote sent for ${r.name?.en}`) } catch (e) { notify?.(e.message) }
+    setBusy(false)
+  }
+  const total = (parseInt(unit, 10) || 0) * r.qty + (parseInt(dlv, 10) || 0)
+  const host = (u) => { try { return new URL(u).hostname.replace('www.', '') } catch { return 'source' } }
+  return (
+    <Reveal delay={Math.min(i, 8) * 40} className="req-block">
+      <div className="req-row">
+        <div className="grow">
+          <b>{r.name?.en || orig || 'Item'}</b>
+          {orig && orig !== r.name?.en && <span>{orig}</span>}
+          <span>{r.who || hhName(state, r.hh)} · {ago(r.ts)}</span>
+        </div>
+        <span className="num req-qty">{r.qty}</span>
+        {r.quote ? <span className="pill ok">Quoted {rs(r.quote.total)}</span> : <span className="pill warn">Needs a price</span>}
+      </div>
+      <div className="req-quote">
+        <input className="input" inputMode="numeric" placeholder="Price each" value={unit} onChange={(e) => setUnit(e.target.value.replace(/\D/g, '').slice(0, 6))} aria-label="Price per piece" />
+        <input className="input" inputMode="numeric" placeholder="Delivery" value={dlv} onChange={(e) => setDlv(e.target.value.replace(/\D/g, '').slice(0, 4))} aria-label="Delivery charge" />
+        <span className="num hint">{total > 0 ? `Total ${rs(total)}` : ''}</span>
+        <button className="btn ghost" disabled={busy} onClick={lookup}>Check online</button>
+        <button className="btn primary" disabled={busy || !unit} onClick={send}>{r.quote ? 'Update quote' : 'Send quote'}</button>
+      </div>
+      {ref && (
+        <p className="hint req-ref">
+          Online reference about {rs(ref.price)} ({rs(ref.low)} to {rs(ref.high)}), indicative only, nothing is charged on it.{' '}
+          {(ref.sources || []).slice(0, 2).map((s, k) => <span key={s.url}>{k > 0 && ', '}<a href={s.url} target="_blank" rel="noreferrer noopener">{host(s.url)}</a></span>)}
+        </p>
+      )}
+      {refMsg && <p className="hint req-ref">{refMsg}</p>}
+    </Reveal>
+  )
+}
+
+export function Requests({ state, refresh, notify }) {
   const all = state?.requests || []
-  const rows = all.filter((r) => !r.status || r.status === 'open' || r.status === 'OPEN' || r.status === 'needs_price' || r.status === 'NEW').slice().sort((a, b) => (Number(b.ts) || Date.parse(b.ts) || 0) - (Number(a.ts) || Date.parse(a.ts) || 0))
+  const rows = all.filter((r) => ['NEW', 'QUOTED'].includes(r.status)).slice().sort((a, b) => (Date.parse(b.ts) || 0) - (Date.parse(a.ts) || 0))
   const homes = new Set(rows.map((r) => r.hh || r.who)).size
+  const waiting = rows.filter((r) => !r.quote).length
   return (
     <div className="stack">
       <div className="stats">
-        <div className="stat"><small>Open requests</small><b><Num value={rows.length} /></b></div>
+        <div className="stat"><small>Need a price</small><b><Num value={waiting} /></b></div>
         <div className="stat"><small>Households asking</small><b><Num value={homes} /></b></div>
       </div>
       {rows.length === 0 ? (
         <Reveal><p className="lede">Nothing waiting. Requests appear here when someone asks for an item we have no price for.</p></Reveal>
       ) : (
         <div className="panel tight">
-          {rows.map((r, i) => {
-            const orig = r.lang && r.lang !== 'en' ? r.name?.[r.lang] : ''
-            return (
-              <Reveal key={r.id} delay={Math.min(i, 8) * 40} className="req-row">
-                <div className="grow">
-                  <b>{r.name?.en || orig || 'Item'}</b>
-                  {orig && orig !== r.name?.en && <span>{orig}</span>}
-                  <span>{r.who || hhName(state, r.hh)} · {ago(r.ts)}</span>
-                </div>
-                <span className="num req-qty">{r.qty}</span>
-                <span className="pill warn">Needs a price</span>
-              </Reveal>
-            )
-          })}
+          {rows.map((r, i) => <RequestRow key={`${r.id}-${r.quote?.ts || ''}`} r={r} i={i} state={state} refresh={refresh} notify={notify} />)}
         </div>
       )}
-      <p className="hint">Quoting a price arrives in the next layer.</p>
+      <p className="hint">Your quote is the price the villager sees and pays. The online reference is only a guide.</p>
     </div>
   )
 }

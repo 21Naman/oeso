@@ -21,6 +21,8 @@ export const api = {
     return call('/api/voice', { method: 'POST', body: f })
   },
   commit: (items, lang, deposit = true) => post('/api/commit', { items, lang, deposit }),
+  quote: (id, unit_price, delivery, note) => post(`/api/requests/${encodeURIComponent(id)}/quote`, { unit_price, delivery, note }),
+  reference: (id) => post(`/api/requests/${encodeURIComponent(id)}/reference`),
   payments: () => call('/api/payments'),
   countdown: () => post('/api/sim/countdown'),
   online: () => call('/api/online'),

@@ -133,7 +133,7 @@ export default function App() {
           {page === 'handover' && <Handover {...props} />}
           {page === 'guardian' && <Guardian {...props} />}
           {page === 'ledger' && <Ledger {...props} />}
-          {page === 'requests' && <Requests state={state} />}
+          {page === 'requests' && <Requests state={state} refresh={refresh} notify={notify} />}
           {page === 'forecast' && <Forecast />}
         </main>
       </div>
