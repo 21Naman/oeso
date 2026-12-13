@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: gaon-mandi
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: GNANI_API_KEY
+        sync: false          # paste in the Render dashboard; never commit it
+      - key: GNANI_VOICE
+        value: Shivani
+      - key: LLM_MODEL
+        value: evon-v3.5

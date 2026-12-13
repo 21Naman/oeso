@@ -1,0 +1,269 @@
+import json
+import time
+from typing import List, Optional
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import agents, config, forecast, gnani, logistics, online
+from .payments import DEPOSIT_PCT
+from .catalog import SKU_BY_ID
+from .store import store
+
+app = FastAPI(title="Gaon Mandi", version="1.0")
+ME = "HH-01"
+
+
+class Item(BaseModel):
+    sku_id: str
+    qty: int
+
+
+class ChatIn(BaseModel):
+    text: str = Field(..., max_length=500)
+    lang: Optional[str] = None
+
+
+class CommitIn(BaseModel):
+    items: List[Item]
+    lang: str = "kn"
+    deposit: bool = True
+
+
+class OnlineAdd(BaseModel):
+    item: str
+    qty: int
+
+
+class OnlinePrice(BaseModel):
+    item: str
+    price: int
+
+
+class Assign(BaseModel):
+    traveller: str
+
+
+class AskIn(BaseModel):
+    question: str = Field(..., max_length=500)
+    lang: Optional[str] = None
+
+
+class TtsIn(BaseModel):
+    text: str = Field(..., max_length=900)
+    lang: str = "kn"
+
+
+class ResolveIn(BaseModel):
+    approve: bool
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True, "speech": gnani.speech_enabled(), "llm": gnani.llm_enabled(), "model": config.LLM_MODEL}
+
+
+@app.get("/api/state")
+def state():
+    return store.snapshot(ME)
+
+
+@app.post("/api/reset")
+def reset():
+    store.reset()
+    return {"ok": True}
+
+
+def _parsed_response(text, lang_hint, extra=None):
+    name = store.hh[ME]["name_kn"] if (lang_hint or "") == "kn" and store.hh[ME]["name_kn"] else store.hh[ME]["name"]
+    res = agents.intake(text, lang_hint)
+    lang = res["language"]
+    name = store.hh[ME]["name_kn"] if lang == "kn" and store.hh[ME]["name_kn"] else store.hh[ME]["name"]
+    items = [{**i, "name": SKU_BY_ID[i["sku_id"]]["names"], "unit": SKU_BY_ID[i["sku_id"]]["unit"],
+              "price_now": store.sku_view(SKU_BY_ID[i["sku_id"]])["price"],
+              "retail": SKU_BY_ID[i["sku_id"]]["retail"]} for i in res["items"]]
+    return {"transcript": text, "language": lang, "items": items, "via": res["via"], "ms": res["ms"],
+            "reply": agents.reply_for_parse(res["items"], lang, name), **(extra or {})}
+
+
+@app.post("/api/chat")
+def chat(body: ChatIn):
+    return _parsed_response(body.text.strip(), body.lang)
+
+
+@app.post("/api/voice")
+def voice(audio: UploadFile = File(...), lang: Optional[str] = Form(None)):
+    if not gnani.speech_enabled():
+        raise HTTPException(503, "Speech key not configured. Type your order or use a sample phrase.")
+    data = audio.file.read(2_000_001)
+    if len(data) > 2_000_000:
+        raise HTTPException(413, "Audio too long. Keep it under 30 seconds.")
+    try:
+        s = gnani.stt(data, audio.filename or "speech.wav", audio.content_type or "audio/wav")
+    except Exception as e:
+        store.add_trace("Intake", "warn", f"speech-to-text failed: {type(e).__name__}")
+        raise HTTPException(502, "Could not transcribe the audio. Please try again.")
+    store.add_trace("Intake", "stt", f"Gnani Prisma v3.0 heard ({s['language'] or '?'}): {s['transcript']}", s["ms"])
+    if not s["transcript"]:
+        raise HTTPException(422, "No speech detected.")
+    return _parsed_response(s["transcript"], s["language"] or lang, {"stt_ms": s["ms"]})
+
+
+@app.post("/api/commit")
+def commit(body: CommitIn):
+    results = []
+    for it in body.items:
+        r = store.commit(ME, it.sku_id, it.qty, source="voice/text", deposit=body.deposit)
+        r["sku_id"] = it.sku_id
+        results.append(r)
+        sku = SKU_BY_ID.get(it.sku_id)
+        if sku:
+            store.add_trace("Market", "commit", f"{it.qty}× {sku['names']['en']} → {r.get('code')} · deposit Rs {r.get('deposit', 0)} · price now Rs {r.get('price', '-')}")
+        if r.get("code") == "QUARANTINED":
+            store.add_trace("Guardian", "flag", f"held {it.qty}× {it.sku_id} (risk {r.get('score')})")
+        if "tier_crossed" in r.get("events", []):
+            store.add_trace("Market", "tier", f"{it.sku_id} crossed a tier: everyone now pays Rs {r['price']}")
+    return {"results": results, "reply": agents.reply_for_commit(results, body.lang), "me": store.my_summary(ME)}
+
+
+@app.post("/api/tts")
+def tts(body: TtsIn):
+    if not gnani.speech_enabled():
+        return Response(status_code=204)
+    try:
+        t0 = time.time()
+        audio, mime = gnani.tts(body.text, body.lang)
+        store.add_trace("Intake", "tts", f"Gnani Timbre v3.0 spoke the reply ({body.lang})", round((time.time() - t0) * 1000))
+        return Response(content=audio, media_type=mime)
+    except Exception:
+        return Response(status_code=204)
+
+
+@app.post("/api/ask")
+def ask(body: AskIn):
+    return agents.ask(body.question.strip(), body.lang)
+
+
+@app.get("/api/forecast")
+def get_forecast(festival: bool = True):
+    return forecast.build(festival)
+
+
+@app.get("/api/supplier-brief/{sku_id}")
+def supplier_brief(sku_id: str, festival: bool = True):
+    if sku_id not in SKU_BY_ID:
+        raise HTTPException(404)
+    return {"text": forecast.supplier_brief_text(sku_id, festival)}
+
+
+@app.post("/api/sim/crowd")
+def sim_crowd():
+    events = store.crowd_step()
+    for e in events:
+        store.add_trace("Market", "neighbour", f"{e['hh']} ordered {e['qty']}× {e['sku']} → Rs {e['price']}")
+    return {"events": events}
+
+
+@app.post("/api/sim/attack/{i}")
+def sim_attack(i: int):
+    if not 0 <= i < 8:
+        raise HTTPException(400, "Attack simulation has 8 accounts.")
+    e = store.attack_step(i)
+    store.add_trace("Guardian", "flag" if e.get("code") == "QUARANTINED" else "watch",
+                    f"{e['hh']} ordered 5× oil from device DEV-X9 → {e.get('code')} (risk {e.get('score')})")
+    return e
+
+
+@app.post("/api/alerts/{alert_id}/resolve")
+def resolve(alert_id: str, body: ResolveIn):
+    r = store.resolve_alert(alert_id, body.approve)
+    store.add_trace("Guardian", "resolve", f"{alert_id} {'verified' if body.approve else 'rejected'} by SHG leader")
+    return r
+
+
+@app.get("/api/alerts/{alert_id}/explain")
+def explain(alert_id: str, lang: str = "en"):
+    return agents.explain_alert(alert_id, lang)
+
+
+@app.post("/api/lock")
+def lock():
+    r = store.lock()
+    store.add_trace("Market", "lock", "Cycle locked: one clearing price per item, purchase orders drafted")
+    return r
+
+
+@app.get("/api/ledger/verify")
+def verify():
+    return store.verify_chain()
+
+
+@app.get("/api/presenter")
+def presenter():
+    p = config.DOCS_DIR / "presenter.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"beats": []}
+
+
+# ---------------------------------------------------------------- payments, online lane, logistics
+@app.get("/api/payments")
+def payments():
+    pl = store.pay
+    with store._mx:
+        return {"deposit_pct": DEPOSIT_PCT, "wallet": pl.wallet(ME), "entries": pl.entries[-60:][::-1], "total": len(pl.entries),
+            "verify": pl.verify()}
+
+
+@app.post("/api/sim/countdown")
+def sim_countdown():
+    return store.shorten_cycle(20)
+
+
+@app.get("/api/online")
+def get_online():
+    return online.cart_view(store, ME)
+
+
+@app.post("/api/online/add")
+def online_add(body: OnlineAdd):
+    r = online.add(store, ME, body.item, body.qty)
+    if r.get("ok"):
+        store.add_trace("Market", "online", f"{body.qty}× {body.item} added to the pooled online cart")
+    return r
+
+
+@app.post("/api/online/price")
+def online_price(body: OnlinePrice):
+    r = online.set_operator_price(store, body.item, body.price)
+    if r.get("ok"):
+        store.add_trace("Market", "online", f"hub operator confirmed {body.item} at Rs {body.price}")
+    return r
+
+
+@app.get("/api/logistics")
+def get_logistics(traveller: Optional[str] = None):
+    return logistics.plan(store, traveller)
+
+
+@app.post("/api/logistics/assign")
+def logistics_assign(body: Assign):
+    return logistics.assign(store, body.traveller)
+
+
+@app.post("/api/logistics/advance")
+def logistics_advance():
+    return logistics.advance(store)
+
+
+# ---------------------------------------------------------------- frontend (single deployable service)
+if config.STATIC_DIR.exists():
+    app.mount("/assets", StaticFiles(directory=config.STATIC_DIR / "assets"), name="assets")
+
+    @app.get("/{path:path}")
+    def spa(path: str):
+        root = config.STATIC_DIR.resolve()
+        f = (root / path).resolve()
+        if path and f.is_relative_to(root) and f.is_file():
+            return FileResponse(f)
+        return FileResponse(root / "index.html")

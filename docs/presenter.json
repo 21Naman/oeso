@@ -1,0 +1,88 @@
+{
+  "beats": [
+    {
+      "time": "0:00",
+      "title": "Meet Savitramma",
+      "tab": "speak",
+      "do": "Open on the Speak page. Do not click anything yet.",
+      "say": "Savitramma lives in Hosahalli. Every month she travels to town for oil, dal and rice, because the village shop is dearer. She loses a morning of work and still pays more than the town does. Her neighbours do the same. Nobody has ever written down what Hosahalli buys, so nobody can sell to it fairly. We built Gaon Mandi for her."
+    },
+    {
+      "time": "0:35",
+      "title": "She speaks, in Kannada",
+      "tab": "speak",
+      "do": "Tap the mic and say: 'Eradu litre enne, ondu kg togari bele mattu eradu akki beku.'",
+      "say": "She does not type and she does not install an app. She speaks in Kannada, the way she would to a neighbour. Gnani's speech model hears her and our app replies in the same language, because it follows the language she speaks."
+    },
+    {
+      "time": "1:05",
+      "title": "The agent understands and answers aloud",
+      "tab": "speak",
+      "do": "Show the basket card, then open Activity at the top right to show Intake: heard, parsed, with timings.",
+      "say": "Our Intake agent turns the sentence into a basket and speaks back in Kannada. Open the activity panel and every step is visible, with timings. Nothing is hidden, including from her."
+    },
+    {
+      "time": "1:35",
+      "title": "A small deposit keeps demand honest",
+      "tab": "speak",
+      "do": "Tap Confirm. In the sheet, point at the deposit, then tap 'Pay and commit'.",
+      "say": "To commit, she puts down a small deposit of 5 percent. It stays in her own wallet, it is never pooled, and it is refunded if the price tier is not reached. Only committed orders count toward the price, so wishful or fake orders cannot inflate demand. Everyone's money stays their own."
+    },
+    {
+      "time": "2:10",
+      "title": "The village wakes up",
+      "tab": "market",
+      "do": "Open Prices and click 'Simulate neighbours ordering'. Keep the camera on the oil row as the price flashes.",
+      "say": "Now her neighbours commit. Watch oil. When the pool crosses 40 packs, the price falls from ₹145 to ₹136 for everyone, including the woman who ordered first. One price. No bargaining."
+    },
+    {
+      "time": "2:45",
+      "title": "Someone tries to cheat",
+      "tab": "guardian",
+      "do": "Open Guardian and click 'Run a fake-demand attack'. Let all eight accounts appear.",
+      "say": "Any market that rewards demand invites fake demand. Eight accounts on one phone try to push oil into a cheaper tier, and each had to pay a deposit to try. Our Guardian scores every order and holds those units out of the price. Honest buyers are untouched. Then the SHG leader, a person the village trusts, decides."
+    },
+    {
+      "time": "3:20",
+      "title": "Everyone can check everything",
+      "tab": "ledger",
+      "do": "Open Ledger, click 'Verify the chain', then switch to Payments and verify that chain too.",
+      "say": "Every order and every rupee is on a hash-chained ledger anyone can verify. Balances are replayed from the chain, never typed in, so changing history breaks it. This is a simulation of payments; in production the money moves through UPI."
+    },
+    {
+      "time": "3:50",
+      "title": "The demand nobody had recorded",
+      "tab": "forecast",
+      "do": "Open Forecast, select Oil, click 'Write the supplier brief'.",
+      "say": "Here is what distributors have never had. Next month, across 6 villages, 2424 packs of oil, forecast from committed history. That volume lets a supplier guarantee ₹121 a pack. Because only paid commitments count, a supplier can trust the number."
+    },
+    {
+      "time": "4:20",
+      "title": "Online orders, one shared delivery",
+      "tab": "online",
+      "do": "Open Online. Add the charger to Savitramma's list and watch Amazon's bar cross its free-delivery line.",
+      "say": "Villages also want things staples do not cover. Families pool their online wishes so delivery fees are shared, about ₹40 saved already. We do not scrape prices, because no free legal feed exists. Prices come from a demo catalogue or from the hub operator, who places the real order by hand."
+    },
+    {
+      "time": "4:55",
+      "title": "A city hub, and a neighbour who is going anyway",
+      "tab": "logistics",
+      "do": "Open Logistics, choose a carrier, then click through pickup, trip and handover while the van moves.",
+      "say": "Parcels from suppliers and online sellers reach a hub in Bengaluru. A verified neighbour who is travelling there anyway carries them home. The fuel is split by weight, the carrier pays their share too, and 27 families share one trip instead of 27 separate ones: about ₹2144 and 162 hours saved."
+    },
+    {
+      "time": "5:40",
+      "title": "Deadline, lock and handover",
+      "tab": "handover",
+      "do": "Open Handover, click 'Demo: close in 20 s' and let it lock by itself. Point at refunds and the pickup list.",
+      "say": "At the deadline the cycle locks by itself. Items that did not reach a price tier are refunded in full; the rest charge each household only its own bill, deposit first. The village shopkeeper hands over the packs and earns a commission, so he is a partner, not a casualty."
+    },
+    {
+      "time": "6:10",
+      "title": "Why this matters",
+      "tab": "market",
+      "do": "Return to Prices. Hold on the price rows, then cut to the team.",
+      "say": "India does not lack demand in its villages. It lacks a way to see it and a fair way to pool it. Gaon Mandi gives a village a voice in its own language, a fair price, a trustworthy forecast and a way home for its parcels. This is AI built for Bharat."
+    }
+  ]
+}
