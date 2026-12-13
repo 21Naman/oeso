@@ -279,6 +279,7 @@ export function Handover({ state, refresh, notify }) {
   const r = state.receipts
   return (
     <div className="stack">
+      <Parcels state={state} refresh={refresh} notify={notify} />
       <div className="row">
         <button className="btn primary" disabled={!open} onClick={async () => { await api.lock(); await refresh(); notify('Locked. Orders placed, deposits applied.') }}>{open ? 'Lock the cycle now' : r?.auto ? 'Auto-locked at the deadline' : 'Cycle locked'}</button>
         {open && <button className="btn" onClick={async () => { await api.countdown(); await refresh(); notify('Deadline in 20 seconds. Watch it lock by itself.') }}>Demo: close in 20 s</button>}
@@ -406,6 +407,107 @@ export function Requests({ state, refresh, notify }) {
         </div>
       )}
       <p className="hint">Your quote is the price the villager sees and pays. If you change it after they accept, they must say yes again. The online reference is only a guide.</p>
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------- Buy list (city shop) */
+const hostOf = (u) => { try { return new URL(u).hostname.replace('www.', '') } catch { return '' } }
+
+export function BuyList({ state, refresh, notify }) {
+  const [busy, setBusy] = useState(false)
+  const all = state?.requests || []
+  const toOrder = all.filter((r) => r.status === 'ACCEPTED')
+  const ordered = all.filter((r) => r.status === 'ORDERED')
+  const inTransit = all.filter((r) => r.status === 'PACKED')
+  const run = async (fn, msg) => {
+    setBusy(true)
+    try { const r = await fn(); await refresh?.(); notify?.(typeof msg === 'function' ? msg(r) : msg) } catch (e) { notify?.(e.message) }
+    setBusy(false)
+  }
+  const Row = ({ r, action }) => {
+    const srcs = (r.reference?.sources || []).map((s) => hostOf(s.url)).filter(Boolean).slice(0, 2)
+    return (
+      <div className="req-row">
+        <div className="grow">
+          <b>{r.qty} × {r.name?.en}</b>
+          <span>{r.who} · {rs(r.quote.unit_price)} each, {rs(r.quote.total)} with delivery{srcs.length ? ` · seen on ${srcs.join(', ')}` : ''}</span>
+        </div>
+        {action}
+      </div>
+    )
+  }
+  return (
+    <div className="stack">
+      <div className="stats">
+        <div className="stat"><small>To order</small><b><Num value={toOrder.length} /></b></div>
+        <div className="stat"><small>Ordered, to pack</small><b><Num value={ordered.length} /></b></div>
+        <div className="stat"><small>On the way</small><b><Num value={inTransit.length} /></b></div>
+      </div>
+      {toOrder.length + ordered.length + inTransit.length === 0 && <Reveal><p className="lede">Nothing to buy yet. Quoted requests appear here once the household accepts the price.</p></Reveal>}
+      {toOrder.length > 0 && <Reveal className="stack">
+        <div className="eyebrow">Order these</div>
+        <div className="panel tight">{toOrder.map((r) => <Row key={r.id} r={r} action={<button className="btn primary" disabled={busy} onClick={() => run(() => api.ordered(r.id), `${r.name?.en} marked ordered`)}>Mark ordered</button>} />)}</div>
+      </Reveal>}
+      {ordered.length > 0 && <Reveal className="stack">
+        <div className="eyebrow">Ordered</div>
+        <div className="panel tight">{ordered.map((r) => <Row key={r.id} r={r} action={<span className="pill mute">Waiting to pack</span>} />)}</div>
+        <div className="row"><button className="btn primary" disabled={busy} onClick={() => run(() => api.pack(), (x) => `${x.shipment} packed: ${x.parcels} parcels in one shipment`)}>Pack all {ordered.length} into one shipment</button><span className="hint">One trip to the village instead of one per household.</span></div>
+      </Reveal>}
+      {inTransit.length > 0 && <Reveal className="stack">
+        <div className="eyebrow">On the way to the village shop</div>
+        <div className="panel tight">{inTransit.map((r) => <Row key={r.id} r={r} action={<span className="pill ok">{r.shipment}</span>} />)}</div>
+      </Reveal>}
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------- Parcels (village shop) */
+function Parcels({ state, refresh, notify }) {
+  const [codes, setCodes] = useState({})
+  const [busy, setBusy] = useState(false)
+  const all = state?.requests || []
+  const packed = all.filter((r) => r.status === 'PACKED')
+  const waiting = all.filter((r) => r.status === 'AT_VILLAGE')
+  const done = all.filter((r) => r.status === 'DELIVERED')
+  const earned = done.reduce((a, r) => a + (r.commission || 0), 0)
+  const shipments = [...new Set(packed.map((r) => r.shipment))]
+  const run = async (fn, msg) => {
+    setBusy(true)
+    try { await fn(); await refresh?.(); notify?.(msg) } catch (e) { notify?.(e.message) }
+    setBusy(false)
+  }
+  if (!packed.length && !waiting.length && !done.length) return null
+  return (
+    <div className="stack">
+      <div className="stats">
+        <div className="stat"><small>Parcels coming</small><b><Num value={packed.length} /></b></div>
+        <div className="stat"><small>Waiting for pickup</small><b><Num value={waiting.length} /></b></div>
+        <div className="stat"><small>Your commission</small><b className="grad"><Num value={earned} prefix="₹" /></b></div>
+      </div>
+      {shipments.map((sid) => (
+        <Reveal key={sid} className="row">
+          <button className="btn primary" disabled={busy} onClick={() => run(() => api.receive(sid), `${sid} received. Pickup codes sent to the households.`)}>Receive shipment {sid} ({packed.filter((r) => r.shipment === sid).length} parcels)</button>
+          <span className="hint">Each household gets a pickup code on their phone.</span>
+        </Reveal>
+      ))}
+      {waiting.length > 0 && <Reveal className="stack">
+        <div className="eyebrow">Hand over with the household's code</div>
+        <div className="panel tight">{waiting.map((r) => (
+          <div className="req-block" key={r.id}>
+            <div className="req-row">
+              <div className="grow"><b>{r.qty} × {r.name?.en}</b><span>{r.who} · pays {rs(r.quote.total - (r.deposit || 0))} now, deposit {rs(r.deposit || 0)} already paid</span></div>
+            </div>
+            <div className="req-quote">
+              <input className="input" inputMode="numeric" placeholder="4-digit code" value={codes[r.id] || ''} onChange={(e) => setCodes({ ...codes, [r.id]: e.target.value.replace(/\D/g, '').slice(0, 4) })} aria-label={`Pickup code for ${r.who}`} />
+              <button className="btn primary" disabled={busy || (codes[r.id] || '').length !== 4} onClick={() => run(() => api.handover(r.id, codes[r.id]), `Handed over to ${r.who}`)}>Hand over</button>
+            </div>
+          </div>))}</div>
+      </Reveal>}
+      {done.length > 0 && <Reveal className="stack">
+        <div className="eyebrow">Handed over</div>
+        <div className="panel tight">{done.map((r) => <div className="req-row" key={r.id}><div className="grow"><b>{r.qty} × {r.name?.en}</b><span>{r.who}</span></div><span className="pill ok">+{rs(r.commission)}</span></div>)}</div>
+      </Reveal>}
     </div>
   )
 }

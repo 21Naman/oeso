@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import agents, config, forecast, gnani, logistics, online, openreq, quotes
+from . import agents, config, forecast, gnani, logistics, online, fulfil, openreq, quotes
 from .payments import DEPOSIT_PCT
 from .catalog import SKU_BY_ID
 from .store import store
@@ -287,6 +287,30 @@ def request_decline(rid: str):
 @app.post("/api/requests/{rid}/unavailable")
 def request_unavailable(rid: str):
     return _answer(quotes.unavailable(store, rid[:16]))
+
+
+class OtpIn(BaseModel):
+    otp: str = Field(..., min_length=1, max_length=8)
+
+
+@app.post("/api/requests/{rid}/ordered")
+def request_ordered(rid: str):
+    return _answer(fulfil.mark_ordered(store, rid[:16]))
+
+
+@app.post("/api/shipments/pack")
+def shipments_pack():
+    return _answer(fulfil.pack(store))
+
+
+@app.post("/api/shipments/{sid}/receive")
+def shipments_receive(sid: str):
+    return _answer(fulfil.receive(store, sid[:16]))
+
+
+@app.post("/api/requests/{rid}/handover")
+def request_handover(rid: str, body: OtpIn):
+    return _answer(fulfil.handover(store, rid[:16], body.otp))
 
 
 @app.post("/api/requests/{rid}/reference")

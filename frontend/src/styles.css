@@ -251,3 +251,11 @@ select.input { appearance: none; }
 .req-quote .input { flex: 0 1 130px; min-width: 100px; min-height: 42px; }
 .req-ref { padding: 0 22px 16px; margin: 0; }
 .req-ref a { color: var(--p2); }
+
+/* Order timeline (villager) */
+.timeline { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; margin-top: 8px; }
+.tl { font-size: 11.5px; padding: 3px 8px; border-radius: 999px; background: rgba(255, 255, 255, .05); color: var(--faint); }
+.tl.on { background: rgba(139, 92, 246, .18); color: var(--ink); }
+.otp { flex-basis: 100%; text-align: right; margin-top: 6px; }
+.otp b { font-size: 26px; letter-spacing: .18em; margin-left: 8px; }
+.otp small { display: block; color: var(--muted); }

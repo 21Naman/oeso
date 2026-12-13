@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api.js'
 import Speak from './Speak.jsx'
-import { Activity, Forecast, Guardian, Handover, Ledger, Market, Requests } from './Pages.jsx'
+import { Activity, BuyList, Forecast, Guardian, Handover, Ledger, Market, Requests } from './Pages.jsx'
 import { Icon } from './ui.jsx'
 
 const PAGE = {
@@ -9,6 +9,7 @@ const PAGE = {
   market: { label: 'Village board', sub: 'One price for the whole village', icon: 'market' },
   handover: { label: 'Pickup and handover', sub: 'Lock, orders and pickup', icon: 'box' },
   requests: { label: 'Requests', sub: 'Items people asked for without a price', icon: 'ask' },
+  buylist: { label: 'Buy list', sub: 'What to order, and where', icon: 'box' },
   forecast: { label: 'Demand brief', sub: 'The demand nobody recorded', icon: 'trend' },
   guardian: { label: 'Guardian', sub: 'Fair by design', icon: 'shield' },
   ledger: { label: 'Ledger', sub: 'Public and tamper-evident', icon: 'ledger' },
@@ -16,7 +17,7 @@ const PAGE = {
 const ROLES = {
   consumer: { label: 'Consumer', pages: ['speak', 'market'] },
   village: { label: 'Village shop', pages: ['handover'] },
-  city: { label: 'City shop', pages: ['requests', 'forecast'] },
+  city: { label: 'City shop', pages: ['requests', 'buylist', 'forecast'] },
   shg: { label: 'SHG leader', pages: ['guardian', 'ledger'] },
 }
 const roleOf = (page) => Object.keys(ROLES).find((r) => ROLES[r].pages.includes(page)) || 'city'
@@ -133,6 +134,7 @@ export default function App() {
           {page === 'handover' && <Handover {...props} />}
           {page === 'guardian' && <Guardian {...props} />}
           {page === 'ledger' && <Ledger {...props} />}
+          {page === 'buylist' && <BuyList state={state} refresh={refresh} notify={notify} />}
           {page === 'requests' && <Requests state={state} refresh={refresh} notify={notify} />}
           {page === 'forecast' && <Forecast />}
         </main>

@@ -96,7 +96,10 @@ def accept(store, rid, hh):
             store.pay.release(hh, held - new, f"{rid} deposit adjusted to the new price")
     except InsufficientFunds as e:
         return {"ok": False, "code": "INSUFFICIENT_FUNDS", "reason": str(e)}
-    r["deposit"], r["status"], r["accepted_quote"] = new, "ACCEPTED", q
+    r["deposit"], r["accepted_quote"] = new, q
+    if not any(e["stage"] == "ACCEPTED" for e in r.get("events", [])):
+        r.setdefault("events", []).append({"stage": "ACCEPTED", "ts": now_iso()})
+    r["status"] = "ACCEPTED"
     store._log("ACCEPT", hh, None, r["qty"], q["unit_price"], f"{rid} accepted at Rs {q['total']}, deposit Rs {new} held")
     store.add_trace("Market", "accept", f"{r['who']} accepted {rid} at Rs {q['total']}; deposit Rs {new} held in their own wallet")
     return {"ok": True, "code": "ACCEPTED", "request": dict(r)}
@@ -129,7 +132,7 @@ def unavailable(store, rid):
     r = _find(store, rid)
     if not r:
         return {"ok": False, "code": "NOT_FOUND", "reason": "No such request."}
-    if r["status"] not in ("NEW", "QUOTED", "ACCEPTED", "REPRICED"):
+    if r["status"] not in ("NEW", "QUOTED", "ACCEPTED", "REPRICED", "ORDERED", "PACKED"):
         return {"ok": False, "code": "CLOSED", "reason": "This request is already closed."}
     refunded = _close(store, r, "UNAVAILABLE", "item not available")
     store._log("UNAVAILABLE", r["hh"], None, r["qty"], None, f"{rid} cannot be supplied, Rs {refunded} refunded")

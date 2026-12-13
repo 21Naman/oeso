@@ -13,12 +13,24 @@ const T = {
 
 const isOpen = (i) => i.kind === 'open'
 
+const STEPS = [['ACCEPTED', 'Accepted'], ['ORDERED', 'Ordered'], ['PACKED', 'Packed'], ['AT_VILLAGE', 'At village shop'], ['DELIVERED', 'Picked up']]
+function Timeline({ x }) {
+  const at = STEPS.findIndex(([k]) => k === x.status)
+  return (
+    <div className="timeline">
+      {STEPS.map(([k, label], i) => <span key={k} className={`tl ${i <= at ? 'on' : ''}`}>{label}</span>)}
+      {x.status === 'AT_VILLAGE' && x.otp && <div className="otp">Pickup code <b className="num">{x.otp}</b><small>Show this at the village shop. Pay {rs(x.quote.total - (x.deposit || 0))} on pickup.</small></div>}
+    </div>
+  )
+}
+
 function ReqStatus({ x, busy, onAnswer }) {
   const q = x.quote
+  if (['ORDERED', 'PACKED', 'AT_VILLAGE', 'DELIVERED'].includes(x.status)) return <div style={{ textAlign: 'right' }}><b className="num">{rs(q.total)}</b><Timeline x={x} /></div>
   const price = q && <div style={{ textAlign: 'right' }}><b className="num">{rs(q.total)}</b><small className="hint" style={{ display: 'block' }}>{rs(q.unit_price)} each{q.delivery > 0 ? ` + ${rs(q.delivery)} delivery` : ''}</small></div>
   if (x.status === 'DECLINED') return <span className="pill mute">Declined</span>
   if (x.status === 'UNAVAILABLE') return <span className="pill bad">Not available. Deposit refunded</span>
-  if (x.status === 'ACCEPTED') return <div style={{ textAlign: 'right' }}>{price}<span className="pill ok">Accepted, {rs(x.deposit)} held</span></div>
+  if (x.status === 'ACCEPTED') return <div style={{ textAlign: 'right' }}>{price}<span className="pill ok">Accepted, {rs(x.deposit)} held</span><Timeline x={x} /></div>
   if (q && (x.status === 'QUOTED' || x.status === 'REPRICED')) {
     const was = x.status === 'REPRICED' && x.accepted_quote
     return (

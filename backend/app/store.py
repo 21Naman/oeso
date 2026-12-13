@@ -59,6 +59,7 @@ class Store:
             self.online = {}
             self.online_prices = {}
             self.requests = []
+            self.shipment_seq = 0
             self.cycle = {"id": "C-2026-51", "status": "OPEN", "village": "Hosahalli", "shg": SHG_NAME}
             self._seed()
 
@@ -169,7 +170,7 @@ class Store:
                                for h in self.hh.values()],
                 "me": {"id": me, "profile": self.hh[me], **self.my_summary(me),
                        "requests": [dict(r) for r in reversed(self.requests) if r["hh"] == me]},
-                "requests": [dict(r) for r in reversed(self.requests)],
+                "requests": [{k: v for k, v in r.items() if k not in ("otp", "otp_tries")} for r in reversed(self.requests)],
                 "ledger": self.ledger[-80:][::-1],
                 "ledger_total": len(self.ledger),
                 "alerts": self.alerts[::-1],
