@@ -4,85 +4,85 @@
       "time": "0:00",
       "title": "Meet Savitramma",
       "tab": "speak",
-      "do": "Open on the Speak page. Do not click anything yet.",
-      "say": "Savitramma lives in Hosahalli. Every month she travels to town for oil, dal and rice, because the village shop is dearer. She loses a morning of work and still pays more than the town does. Her neighbours do the same. Nobody has ever written down what Hosahalli buys, so nobody can sell to it fairly. We built Gaon Mandi for her."
+      "do": "Open on the Speak page as the consumer. Do not click anything yet.",
+      "say": "Savitramma lives in Hosahalli. Every month she travels to town for oil, dal and rice, because the village shop is dearer. She loses a morning of work and still pays more than the town does. Nobody has ever written down what Hosahalli buys, so nobody can sell to it fairly. We built Gaon Mandi for her."
     },
     {
       "time": "0:35",
       "title": "She speaks, in Kannada",
       "tab": "speak",
       "do": "Tap the mic and say: 'Eradu litre enne, ondu kg togari bele mattu eradu akki beku.'",
-      "say": "She does not type and she does not install an app. She speaks in Kannada, the way she would to a neighbour. Gnani's speech model hears her and our app replies in the same language, because it follows the language she speaks."
+      "say": "She does not type and she does not install anything. She speaks in Kannada, the way she would to a neighbour. Gnani's speech model hears her, and the app answers in the language she spoke."
     },
     {
       "time": "1:05",
-      "title": "The agent understands and answers aloud",
+      "title": "The agent understands, and shows its work",
       "tab": "speak",
       "do": "Show the basket card, then open Activity at the top right to show Intake: heard, parsed, with timings.",
-      "say": "Our Intake agent turns the sentence into a basket and speaks back in Kannada. Open the activity panel and every step is visible, with timings. Nothing is hidden, including from her."
+      "say": "Our Intake agent turns the sentence into a basket and decides whether she is ordering, asking a question, or checking on an order. Open the activity panel and every step is visible. Nothing is hidden, including from her."
     },
     {
       "time": "1:35",
       "title": "A small deposit keeps demand honest",
       "tab": "speak",
       "do": "Tap Confirm. In the sheet, point at the deposit, then tap 'Pay and commit'.",
-      "say": "To commit, she puts down a small deposit of 5 percent. It stays in her own wallet, it is never pooled, and it is refunded if the price tier is not reached. Only committed orders count toward the price, so wishful or fake orders cannot inflate demand. Everyone's money stays their own."
+      "say": "To commit she puts down a deposit of 5 percent. It stays in her own wallet, it is never pooled, and it is refunded if the price tier is not reached. Only committed orders count toward the price, so wishful or fake orders cannot inflate demand."
     },
     {
       "time": "2:10",
       "title": "The village wakes up",
       "tab": "market",
-      "do": "Open Prices and click 'Simulate neighbours ordering'. Keep the camera on the oil row as the price flashes.",
+      "do": "Open the Village board and click 'Simulate neighbours ordering'. Keep the camera on the oil row as the price flashes.",
       "say": "Now her neighbours commit. Watch oil. When the pool crosses 40 packs, the price falls from ₹145 to ₹136 for everyone, including the woman who ordered first. One price. No bargaining."
     },
     {
       "time": "2:45",
       "title": "Someone tries to cheat",
       "tab": "guardian",
-      "do": "Open Guardian and click 'Run a fake-demand attack'. Let all eight accounts appear.",
-      "say": "Any market that rewards demand invites fake demand. Eight accounts on one phone try to push oil into a cheaper tier, and each had to pay a deposit to try. Our Guardian scores every order and holds those units out of the price. Honest buyers are untouched. Then the SHG leader, a person the village trusts, decides."
+      "do": "Open Guardian as the SHG leader and click 'Run a fake-demand attack'. Let all eight accounts appear.",
+      "say": "Eight accounts on one phone try to push oil into a cheaper tier, and each had to pay a deposit to try. The Guardian scores every order and holds those units out of the price. Honest buyers are untouched, and the SHG leader, a person the village trusts, makes the call."
     },
     {
       "time": "3:20",
+      "title": "Something that is not a staple",
+      "tab": "speak",
+      "do": "As the consumer, type or say: 'I want a rice cooker.' Confirm. Then switch View as to City shop and open Requests.",
+      "say": "A village does not only need oil. She asks for a rice cooker, and no list anywhere has it, because we have no hard-coded catalogue. The request goes to a city shopkeeper, who types a price and a delivery charge. Pressing Check online shows what web search finds for the same item, with the sources. That is a guide only, clearly labelled, and nobody is ever charged on it. The shopkeeper's quote is the price."
+    },
+    {
+      "time": "4:00",
+      "title": "She decides, and the price can change",
+      "tab": "speak",
+      "do": "As the consumer, Accept the quote. Then as the City shop press 'Change price', and back as the consumer show 'Price changed'. Finish by pressing 'Not available' to show the refund.",
+      "say": "Accepting holds a 5 percent deposit. If the shop changes the price after she said yes, she must say yes again, and her deposit adjusts to the new price. If the item cannot be supplied, the deposit goes straight back. Every edge is handled, not hidden."
+    },
+    {
+      "time": "4:40",
+      "title": "One shipment, one pickup code",
+      "tab": "buylist",
+      "do": "As the City shop open Buy list: Mark ordered, then 'Pack all into one shipment'. As the Village shop press 'Receive shipment'. Show the code on the consumer screen, then enter it as the village shop.",
+      "say": "The city shop buys everything ordered and sends one shipment, not one trip per family. The village shopkeeper receives it, and each household gets a four-digit code on its phone. Handing over needs that code, and 5 wrong guesses issue a new one. She pays on pickup, the shop is paid, and the village shopkeeper earns 3 percent, so he is a partner, not a casualty."
+    },
+    {
+      "time": "5:25",
+      "title": "Deadline, lock and refunds",
+      "tab": "handover",
+      "do": "Open Pickup and handover, click 'Demo: close in 20 s' and let the cycle lock by itself. Point at refunds.",
+      "say": "At the deadline the staples cycle locks by itself. Items that did not reach a price tier are refunded in full; the rest charge each household only its own bill, deposit first."
+    },
+    {
+      "time": "5:50",
       "title": "Everyone can check everything",
       "tab": "ledger",
       "do": "Open Ledger, click 'Verify the chain', then switch to Payments and verify that chain too.",
-      "say": "Every order and every rupee is on a hash-chained ledger anyone can verify. Balances are replayed from the chain, never typed in, so changing history breaks it. This is a simulation of payments; in production the money moves through UPI."
+      "say": "Every order and every rupee is on a hash-chained ledger anyone can verify. Balances are replayed from the chain, so changing history breaks it. Payments here are simulated; in production the money moves through UPI."
     },
     {
-      "time": "3:50",
-      "title": "The demand nobody had recorded",
+      "time": "6:15",
+      "title": "The company's view, and why it matters",
       "tab": "forecast",
-      "do": "Open Forecast, select Oil, click 'Write the supplier brief'.",
-      "say": "Here is what distributors have never had. Next month, across 6 villages, 2424 packs of oil, forecast from committed history. That volume lets a supplier guarantee ₹121 a pack. Because only paid commitments count, a supplier can trust the number."
-    },
-    {
-      "time": "4:20",
-      "title": "Online orders, one shared delivery",
-      "tab": "online",
-      "do": "Open Online. Add the charger to Savitramma's list and watch Amazon's bar cross its free-delivery line.",
-      "say": "Villages also want things staples do not cover. Families pool their online wishes so delivery fees are shared, about ₹40 saved already. We do not scrape prices, because no free legal feed exists. Prices come from a demo catalogue or from the hub operator, who places the real order by hand."
-    },
-    {
-      "time": "4:55",
-      "title": "A city hub, and a neighbour who is going anyway",
-      "tab": "logistics",
-      "do": "Open Logistics, choose a carrier, then click through pickup, trip and handover while the van moves.",
-      "say": "Parcels from suppliers and online sellers reach a hub in Bengaluru. A verified neighbour who is travelling there anyway carries them home. The fuel is split by weight, the carrier pays their share too, and 27 families share one trip instead of 27 separate ones: about ₹2144 and 162 hours saved."
-    },
-    {
-      "time": "5:40",
-      "title": "Deadline, lock and handover",
-      "tab": "handover",
-      "do": "Open Handover, click 'Demo: close in 20 s' and let it lock by itself. Point at refunds and the pickup list.",
-      "say": "At the deadline the cycle locks by itself. Items that did not reach a price tier are refunded in full; the rest charge each household only its own bill, deposit first. The village shopkeeper hands over the packs and earns a commission, so he is a partner, not a casualty."
-    },
-    {
-      "time": "6:10",
-      "title": "Why this matters",
-      "tab": "market",
-      "do": "Return to Prices. Hold on the price rows, then cut to the team.",
-      "say": "India does not lack demand in its villages. It lacks a way to see it and a fair way to pool it. Gaon Mandi gives a village a voice in its own language, a fair price, a trustworthy forecast and a way home for its parcels. This is AI built for Bharat."
+      "do": "Open the company demand desk in a new tab at /company, then return to the Demand brief and write the supplier brief for Oil.",
+      "say": "A brand does not need our app. It opens one page and sees what is committed, paid for, and what villagers ask for that nobody stocks. Next month across 6 villages the forecast is 2424 packs of oil, enough for a supplier to guarantee ₹121 a pack. India does not lack demand in its villages. It lacks a way to see it and a fair way to pool it."
     }
   ]
 }

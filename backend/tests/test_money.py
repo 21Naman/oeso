@@ -2,7 +2,6 @@ import time
 
 from fastapi.testclient import TestClient
 
-from app import logistics, online
 from app.main import app
 from app.payments import deposit_for
 from app.store import store
@@ -87,35 +86,8 @@ def test_deadline_auto_locks_the_cycle():
     assert store.snapshot()["cycle"]["status"] == "LOCKED" and store.receipts["auto"]
 
 
-def test_logistics_split_adds_up_and_carrier_pays_a_share():
-    p = logistics.plan(store)
-    assert p["recommended"] and p["households"] > 5 and p["saved"] > 0
-    ch = p["chosen_detail"]
-    assert abs(sum(r["share"] for r in p["parcels"]) - p["collective_cost"]) <= len(p["parcels"])
-    assert ch["carrier_share"] > 0
-    logistics.assign(store, ch["id"])
-    for _ in range(3):
-        assert logistics.advance(store)["ok"]
-    assert not logistics.advance(store)["ok"] and logistics.plan(store)["step"] == 3
-
-
-def test_online_pooling_saves_delivery_fees_and_labels_price_source():
-    v = online.cart_view(store)
-    assert any(s["remaining"] > 0 for s in v["sellers"])
-    before = v["fees_saved"]
-    online.add(store, "HH-01", "charger", 1)  # tips Amazon over its free-delivery line
-    v = online.cart_view(store)
-    assert v["fees_saved"] > before
-    assert all(l["source"].startswith("demo") for s in v["sellers"] for l in s["lines"])
-    online.set_operator_price(store, "protein", 1799)
-    v2 = online.cart_view(store)
-    assert next(i for i in v2["catalogue"] if i["id"] == "protein")["source"].startswith("hub operator")
-
-
 def test_new_endpoints_respond():
     assert c.get("/api/payments").json()["verify"]["ok"]
-    assert c.get("/api/logistics").json()["total_kg"] > 0
-    assert c.get("/api/online").json()["sellers"]
     r = c.post("/api/commit", json={"items": [{"sku_id": "oil", "qty": 2}], "lang": "en", "deposit": False}).json()
     assert r["results"][0]["code"] == "INTEREST"
     assert c.post("/api/sim/countdown").json()["remaining_s"] == 20
@@ -161,8 +133,7 @@ def test_forfeit_reprices_the_tier_instead_of_charging_a_stale_price():
     assert not oil_po or oil_po[0]["qty"] >= 40  # either the tier held or there is no oil order at all
 
 
-def test_infeasible_vehicle_is_rejected_and_bad_llm_quantities_are_ignored(monkeypatch):
-    assert not logistics.assign(store, "T3")["ok"]
+def test_bad_llm_quantities_are_ignored(monkeypatch):
     from app import agents, gnani
     monkeypatch.setattr(gnani, "llm_enabled", lambda: False)
     assert agents.intake("I need 2 oil")["items"][0]["qty"] == 2

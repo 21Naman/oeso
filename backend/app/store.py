@@ -56,15 +56,12 @@ class Store:
             self.pay = PayLedger()
             self.closes_at = time.time() + CYCLE_SECONDS
             self.trip = None
-            self.online = {}
-            self.online_prices = {}
             self.requests = []
             self.shipment_seq = 0
             self.cycle = {"id": "C-2026-51", "status": "OPEN", "village": "Hosahalli", "shg": SHG_NAME}
             self._seed()
 
     def _seed(self):
-        from . import online
         rng = make_rng()
         for h in self.hh.values():
             self.pay.topup(h["id"], 20000 if h["type"] == "business" else 5000)
@@ -83,7 +80,6 @@ class Store:
                                                "ts": now_iso(t), "deposit": dep}
                 self._log("COMMIT", hid, sku_id, qty, tier_price(sku, self.effective(sku_id)),
                           f"seeded neighbour commitment, deposit Rs {dep} held", ts=now_iso(t))
-        online.seed(self)
 
     # ------------------------------------------------------------------ ledger
     def _log(self, typ, hh=None, sku=None, qty=None, price=None, note="", ts=None):

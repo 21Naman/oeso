@@ -2,7 +2,7 @@
 
 
 ## Slide 1: Gaon Mandi: every village, one buyer
-- Voice-first group buying and logistics for rural India
+- Voice-first group buying for rural India
 - Team: <names> · Theme: Rural FMCG & Logistics · Problem 5.2
 - Image: Savitramma, a composite persona, counting coins at the village shop
 
@@ -17,79 +17,88 @@
 - Key insight to state: trust is in the SHG leader and the shopkeeper, not in an app
 - If calls are not done, say so plainly and show the open questions instead
 
-## Slide 4: The product in one picture
-- Villager speaks in Kannada/Hindi/English; the reply follows her language
-- One price per item for everyone; it drops as the village pools
-- Each household pays only its own money; nothing is pooled
-- Shopkeeper hands over packs; SHG leader verifies accounts
+## Slide 4: Who is in the picture
+- Villager: speaks, sees her orders and her pickup code
+- Village shop: receives the shipment, hands over with the code, earns 3%
+- City shop: quotes any item, orders, packs one shipment
+- Company: reads committed demand on its own page, no login
+- SHG leader: verifies accounts and decides on flagged demand
 
-## Slide 5: Commitment, not clicks
+## Slide 5: The product in one picture
+- Staples pool: one price per item that falls as the village commits
+- Anything else: a city shop quotes it, the villager accepts, one shipment brings it
+- Each household pays only its own money; nothing is pooled
+- Reply language follows the language she speaks
+
+## Slide 6: Commitment, not clicks
 - A 5% refundable deposit turns a wish into a commitment
 - Only committed units count toward price tiers and forecasts
-- Refunded in full if the first tier is not reached; forfeited only if a household cannot pay at lock
+- Refunded in full if the first tier is not reached or the item cannot be supplied
 - Simulated here on a hash-chained ledger; production settles through UPI
 
-## Slide 6: Five agents, each with one job
-- Intake: Gnani Prisma STT + Evon → structured basket
-- Market: tool-calling + RAG over rules, prices, safety (with sources)
+## Slide 7: Agents, each with one job
+- Intake: Gnani Prisma speech-to-text + Evon, routes order, question or status, extracts any item
+- Market: tool-calling + RAG over rules and prices, answers with sources
 - Guardian: scores fake demand and holds it out of the price
-- Forecast: committed history → supplier demand briefs
-- Logistics: picks the carrier and splits the cost
+- Forecast: committed history to supplier demand briefs
+- Docs agent: keeps script, slides and form answers in step with the code
 
-## Slide 7: Fair by design, resistant to manipulation
+## Slide 8: No catalogue: any item, priced by a person
+- Villagers can ask for anything; the request is captured in their own words
+- The city shop's quote is the only price anyone is charged on
+- 'Check online' shows web search results with sources, labelled indicative and never charged
+- Wide price spreads are flagged low confidence instead of hidden
+
+## Slide 9: Fair by design, resistant to manipulation
 - Uniform clearing price: no bargaining games
-- Per-household fair-share caps and deposits make fake demand costly
-- Guardian: shared device, unverified, new account, >30% concentration, tier-pushing orders
-- Held units never move the price; SHG leader decides; public hash-chained ledgers
+- Fair-share caps and deposits make fake demand costly
+- Guardian: shared device, unverified, new account, concentration, tier-pushing orders
+- Held units never move the price; public hash-chained ledgers
 
-## Slide 8: Live demo
-- Voice order → deposit → committed
-- Village wakes up → price drops for everyone
-- Fake ring → held, price unmoved
-- Forecast → online pooling → city hub trip → auto-lock
+## Slide 10: Edge cases we handle
+- Price changes after she accepted: she must say yes again, deposit adjusts
+- Item not available: deposit refunded
+- Pickup code: 5 wrong guesses issue a new one; only the villager sees it
+- Not enough money at pickup: parcel stays, deposit is kept safe
+- Double taps, impersonation, replayed alerts and absurd quantities are rejected
 
-## Slide 9: Demand that was never recorded
+## Slide 11: Live demo
+- Voice order, deposit, village wakes up, price drops
+- Fake ring held out of the price
+- Rice cooker: quote, accept, price change, refund
+- One shipment, pickup code, commission; company demand desk
+
+## Slide 12: Demand that was never recorded
 - 6 villages, 6 staples: transparent forecast (weighted level + trend + festival uplift) with a confidence band
-- Oil next month across the district: 2424 packs → supplier can guarantee ₹121
-- Committed demand is separated from interest, so suppliers can trust it
-- Data moat: every locked cycle adds recorded rural demand
+- Oil next month across the district: 2424 packs, a supplier can guarantee ₹121
+- Committed demand is separate from interest, so companies can trust it
+- The long tail: what villagers ask for that nobody stocks
 
-## Slide 10: Online orders, shared delivery
-- Families pool online wishes into one cart per seller (about ₹40 of delivery fees saved in the demo)
-- Honest by design: no scraping. Prices come from a demo catalogue or the hub operator's hand-checked price
-- Official APIs plug in later when affiliate access exists
-- Hub operator places the real order
-
-## Slide 11: City hub and carry-back logistics
-- Parcels gather at a Bengaluru hub; a verified neighbour travelling anyway carries them 110 km home
-- 27 families on one trip: about ₹101 each, ₹2144 and 162 hours saved vs separate trips
-- Fuel split by parcel weight; the carrier pays a share too
-- OTP handover; every step on the public ledger. Needs a hub partner and clear liability
-
-## Slide 12: Business model
-- Suppliers/brands pay a success fee on guaranteed, locked volume
+## Slide 13: Business model
+- Suppliers and brands pay a success fee on guaranteed, locked volume
 - Distributors subscribe to demand forecasts and briefs
-- Shopkeepers earn a 3% handover commission; carriers travel almost free; hub earns a handling fee
+- Village shopkeepers earn a 3% handover commission
+- City shops earn the margin on what they quote and supply
 - Villagers pay nothing extra; their saving is the product
 
-## Slide 13: Built for low literacy, low connectivity, low-cost phones
+## Slide 14: Built for low literacy, low connectivity, low-cost phones
 - Voice in Kannada, Hindi and English (Gnani Prisma + Timbre)
 - No app install; text fallback; short audio clips under 30 seconds
 - One small service on a free tier; works on a basic browser
 
-## Slide 14: What is real and what is simulated
-- Real: voice pipeline, agents, market and fairness rules, forecast, ledgers, logistics maths
-- Simulated: payments (UPI in production), village data, hub and carriers, seller prices
-- Not claimed: live Amazon or Flipkart prices; we do not scrape
-- Quality: 20 passed, 1 warning in 1.47s
+## Slide 15: What is real and what is simulated
+- Real: voice pipeline, intent routing, quotes, deposits and refunds, pickup codes, forecast maths, ledgers, web-search price reference
+- Simulated: payments (UPI in production), village data and history, supplier tier tables, city and village shop roles
+- Not claimed: live Amazon, Flipkart or Instamart prices; we do not scrape
+- Quality: 65 passed, 1 warning in 2.78s
 
-## Slide 15: Path to a venture
+## Slide 16: Path to a venture
 - Pilot: one SHG-anchored village, 4 weekly cycles, real baskets
 - Scale village by village through SHG federations and panchayats
-- Next: UPI mandate at lock, Agmarknet price feeds, fine-tuned Kannada/Hindi basket model, hub partner
+- Next: UPI mandate at lock, supplier price APIs, a fine-tuned Kannada/Hindi basket model
 - Moat: recorded rural demand + trusted local operators
 
-## Slide 16: The ask
+## Slide 17: The ask
 - Pilot villages and an SHG federation partner
-- A city hub partner and supplier introductions
+- A city shop partner and supplier introductions
 - Gaon Mandi: voice for the village, a fair price for every family

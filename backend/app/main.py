@@ -3,11 +3,11 @@ import time
 from typing import List, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import agents, config, forecast, gnani, logistics, online, fulfil, openreq, quotes
+from . import agents, config, company, forecast, gnani, fulfil, openreq, quotes
 from .payments import DEPOSIT_PCT
 from .catalog import SKU_BY_ID
 from .store import store
@@ -41,20 +41,6 @@ class QuoteIn(BaseModel):
     unit_price: int = Field(..., ge=1, le=200000)
     delivery: int = Field(0, ge=0, le=5000)
     note: str = Field("", max_length=120)
-
-
-class OnlineAdd(BaseModel):
-    item: str
-    qty: int
-
-
-class OnlinePrice(BaseModel):
-    item: str
-    price: int
-
-
-class Assign(BaseModel):
-    traveller: str
 
 
 class AskIn(BaseModel):
@@ -186,6 +172,16 @@ def ask(body: AskIn):
     return agents.ask(body.question.strip(), body.lang)
 
 
+@app.get("/api/company")
+def company_data():
+    return company.data(store)
+
+
+@app.get("/company", response_class=HTMLResponse)
+def company_page():
+    return company.render(company.data(store))
+
+
 @app.get("/api/forecast")
 def get_forecast(festival: bool = True):
     return forecast.build(festival)
@@ -246,7 +242,7 @@ def presenter():
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"beats": []}
 
 
-# ---------------------------------------------------------------- payments, online lane, logistics
+# ---------------------------------------------------------------- payments
 @app.get("/api/payments")
 def payments():
     pl = store.pay
@@ -319,42 +315,6 @@ def request_reference(rid: str):
     if not r["ok"] and r["code"] == "NOT_FOUND":
         raise HTTPException(status_code=404, detail=r["reason"])
     return r
-
-
-@app.get("/api/online")
-def get_online():
-    return online.cart_view(store, ME)
-
-
-@app.post("/api/online/add")
-def online_add(body: OnlineAdd):
-    r = online.add(store, ME, body.item, body.qty)
-    if r.get("ok"):
-        store.add_trace("Market", "online", f"{body.qty}× {body.item} added to the pooled online cart")
-    return r
-
-
-@app.post("/api/online/price")
-def online_price(body: OnlinePrice):
-    r = online.set_operator_price(store, body.item, body.price)
-    if r.get("ok"):
-        store.add_trace("Market", "online", f"hub operator confirmed {body.item} at Rs {body.price}")
-    return r
-
-
-@app.get("/api/logistics")
-def get_logistics(traveller: Optional[str] = None):
-    return logistics.plan(store, traveller)
-
-
-@app.post("/api/logistics/assign")
-def logistics_assign(body: Assign):
-    return logistics.assign(store, body.traveller)
-
-
-@app.post("/api/logistics/advance")
-def logistics_advance():
-    return logistics.advance(store)
 
 
 # ---------------------------------------------------------------- frontend (single deployable service)
