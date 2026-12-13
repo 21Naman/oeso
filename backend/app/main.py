@@ -268,6 +268,27 @@ def request_quote(rid: str, body: QuoteIn):
     return r
 
 
+def _answer(r):
+    if not r["ok"]:
+        raise HTTPException(status_code=404 if r["code"] == "NOT_FOUND" else 400, detail=r["reason"])
+    return r
+
+
+@app.post("/api/requests/{rid}/accept")
+def request_accept(rid: str):
+    return _answer(quotes.accept(store, rid[:16], ME))
+
+
+@app.post("/api/requests/{rid}/decline")
+def request_decline(rid: str):
+    return _answer(quotes.decline(store, rid[:16], ME))
+
+
+@app.post("/api/requests/{rid}/unavailable")
+def request_unavailable(rid: str):
+    return _answer(quotes.unavailable(store, rid[:16]))
+
+
 @app.post("/api/requests/{rid}/reference")
 def request_reference(rid: str):
     r = quotes.reference(store, rid[:16])

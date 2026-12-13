@@ -348,6 +348,11 @@ function RequestRow({ r, state, refresh, notify, i }) {
     try { await api.quote(r.id, u, Number.isNaN(d) ? 0 : d, ''); await refresh?.(); notify?.(`Quote sent for ${r.name?.en}`) } catch (e) { notify?.(e.message) }
     setBusy(false)
   }
+  const noStock = async () => {
+    setBusy(true)
+    try { await api.unavailable(r.id); await refresh?.(); notify?.(`${r.name?.en} marked not available`) } catch (e) { notify?.(e.message) }
+    setBusy(false)
+  }
   const total = (parseInt(unit, 10) || 0) * r.qty + (parseInt(dlv, 10) || 0)
   const host = (u) => { try { return new URL(u).hostname.replace('www.', '') } catch { return 'source' } }
   return (
@@ -359,14 +364,17 @@ function RequestRow({ r, state, refresh, notify, i }) {
           <span>{r.who || hhName(state, r.hh)} · {ago(r.ts)}</span>
         </div>
         <span className="num req-qty">{r.qty}</span>
-        {r.quote ? <span className="pill ok">Quoted {rs(r.quote.total)}</span> : <span className="pill warn">Needs a price</span>}
+        {r.status === 'ACCEPTED' ? <span className="pill ok">Accepted {rs(r.quote.total)}</span>
+          : r.status === 'REPRICED' ? <span className="pill warn">Waiting for their yes to {rs(r.quote.total)}</span>
+          : r.quote ? <span className="pill mute">Quoted {rs(r.quote.total)}</span> : <span className="pill warn">Needs a price</span>}
       </div>
       <div className="req-quote">
         <input className="input" inputMode="numeric" placeholder="Price each" value={unit} onChange={(e) => setUnit(e.target.value.replace(/\D/g, '').slice(0, 6))} aria-label="Price per piece" />
         <input className="input" inputMode="numeric" placeholder="Delivery" value={dlv} onChange={(e) => setDlv(e.target.value.replace(/\D/g, '').slice(0, 4))} aria-label="Delivery charge" />
         <span className="num hint">{total > 0 ? `Total ${rs(total)}` : ''}</span>
         <button className="btn ghost" disabled={busy} onClick={lookup}>Check online</button>
-        <button className="btn primary" disabled={busy || !unit} onClick={send}>{r.quote ? 'Update quote' : 'Send quote'}</button>
+        <button className="btn ghost" disabled={busy} onClick={noStock}>Not available</button>
+        <button className="btn primary" disabled={busy || !unit} onClick={send}>{r.status === 'ACCEPTED' ? 'Change price' : r.quote ? 'Update quote' : 'Send quote'}</button>
       </div>
       {ref && (
         <p className="hint req-ref">
@@ -381,7 +389,7 @@ function RequestRow({ r, state, refresh, notify, i }) {
 
 export function Requests({ state, refresh, notify }) {
   const all = state?.requests || []
-  const rows = all.filter((r) => ['NEW', 'QUOTED'].includes(r.status)).slice().sort((a, b) => (Date.parse(b.ts) || 0) - (Date.parse(a.ts) || 0))
+  const rows = all.filter((r) => ['NEW', 'QUOTED', 'ACCEPTED', 'REPRICED'].includes(r.status)).slice().sort((a, b) => (Date.parse(b.ts) || 0) - (Date.parse(a.ts) || 0))
   const homes = new Set(rows.map((r) => r.hh || r.who)).size
   const waiting = rows.filter((r) => !r.quote).length
   return (
@@ -397,7 +405,7 @@ export function Requests({ state, refresh, notify }) {
           {rows.map((r, i) => <RequestRow key={`${r.id}-${r.quote?.ts || ''}`} r={r} i={i} state={state} refresh={refresh} notify={notify} />)}
         </div>
       )}
-      <p className="hint">Your quote is the price the villager sees and pays. The online reference is only a guide.</p>
+      <p className="hint">Your quote is the price the villager sees and pays. If you change it after they accept, they must say yes again. The online reference is only a guide.</p>
     </div>
   )
 }

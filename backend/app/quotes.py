@@ -10,6 +10,7 @@ import re
 import statistics
 
 from . import gnani
+from .payments import InsufficientFunds, deposit_for
 from .store import now_iso
 
 MAX_UNIT = 200000
@@ -55,7 +56,7 @@ def quote(store, rid, unit_price, delivery=0, note=""):
     r = _find(store, rid)
     if not r:
         return {"ok": False, "code": "NOT_FOUND", "reason": "No such request."}
-    if r["status"] not in ("NEW", "QUOTED"):
+    if r["status"] not in ("NEW", "QUOTED", "ACCEPTED", "REPRICED"):
         return {"ok": False, "code": "CLOSED", "reason": "This request can no longer be re-quoted."}
     try:
         unit, dlv = int(unit_price), int(delivery or 0)
@@ -66,11 +67,74 @@ def quote(store, rid, unit_price, delivery=0, note=""):
     q = {"unit_price": unit, "delivery": dlv, "total": unit * r["qty"] + dlv, "qty": r["qty"],
          "note": str(note or "")[:120], "source": "city shop quote", "ts": now_iso()}
     r.setdefault("quote_history", []).append(q)
-    requote = r["status"] == "QUOTED"
-    r["quote"], r["status"] = q, "QUOTED"
+    requote = r["status"] != "NEW"
+    # a changed price after the villager said yes needs a fresh yes; the held deposit stays until they answer
+    r["quote"], r["status"] = q, ("REPRICED" if r["status"] in ("ACCEPTED", "REPRICED") else "QUOTED")
     store._log("QUOTE", r["hh"], None, r["qty"], unit, f"{r['id']} quoted at Rs {unit} each + Rs {dlv} delivery")
     store.add_trace("Market", "quote", f"{r['id']} {'re-' if requote else ''}quoted by the city shop: {r['qty']} x Rs {unit} + Rs {dlv} delivery = Rs {q['total']}")
-    return {"ok": True, "code": "QUOTED", "request": dict(r)}
+    return {"ok": True, "code": r["status"], "request": dict(r)}
+
+
+def _mine(store, rid, hh):
+    r = _find(store, rid)
+    return r if r and r["hh"] == hh else None
+
+
+@_locked
+def accept(store, rid, hh):
+    r = _mine(store, rid, hh)
+    if not r:
+        return {"ok": False, "code": "NOT_FOUND", "reason": "No such request."}
+    if r["status"] not in ("QUOTED", "REPRICED"):
+        return {"ok": False, "code": "NOT_QUOTED", "reason": "There is no price waiting for your answer."}
+    q = r["quote"]
+    new, held = deposit_for(q["unit_price"], r["qty"]), r.get("deposit", 0)
+    try:
+        if new > held:
+            store.pay.place_hold(hh, new - held, f"{rid} deposit")
+        elif new < held:
+            store.pay.release(hh, held - new, f"{rid} deposit adjusted to the new price")
+    except InsufficientFunds as e:
+        return {"ok": False, "code": "INSUFFICIENT_FUNDS", "reason": str(e)}
+    r["deposit"], r["status"], r["accepted_quote"] = new, "ACCEPTED", q
+    store._log("ACCEPT", hh, None, r["qty"], q["unit_price"], f"{rid} accepted at Rs {q['total']}, deposit Rs {new} held")
+    store.add_trace("Market", "accept", f"{r['who']} accepted {rid} at Rs {q['total']}; deposit Rs {new} held in their own wallet")
+    return {"ok": True, "code": "ACCEPTED", "request": dict(r)}
+
+
+def _close(store, r, status, why):
+    held = r.get("deposit", 0)
+    if held:
+        store.pay.release(r["hh"], held, f"{r['id']} deposit refunded: {why}")
+        r["deposit"] = 0
+    r["status"] = status
+    return held
+
+
+@_locked
+def decline(store, rid, hh):
+    r = _mine(store, rid, hh)
+    if not r:
+        return {"ok": False, "code": "NOT_FOUND", "reason": "No such request."}
+    if r["status"] not in ("NEW", "QUOTED", "ACCEPTED", "REPRICED"):
+        return {"ok": False, "code": "CLOSED", "reason": "This request is already closed."}
+    refunded = _close(store, r, "DECLINED", "villager said no")
+    store._log("DECLINE", hh, None, r["qty"], None, f"{rid} declined, Rs {refunded} refunded")
+    store.add_trace("Market", "decline", f"{r['who']} declined {rid}; Rs {refunded} deposit refunded")
+    return {"ok": True, "code": "DECLINED", "refunded": refunded, "request": dict(r)}
+
+
+@_locked
+def unavailable(store, rid):
+    r = _find(store, rid)
+    if not r:
+        return {"ok": False, "code": "NOT_FOUND", "reason": "No such request."}
+    if r["status"] not in ("NEW", "QUOTED", "ACCEPTED", "REPRICED"):
+        return {"ok": False, "code": "CLOSED", "reason": "This request is already closed."}
+    refunded = _close(store, r, "UNAVAILABLE", "item not available")
+    store._log("UNAVAILABLE", r["hh"], None, r["qty"], None, f"{rid} cannot be supplied, Rs {refunded} refunded")
+    store.add_trace("Market", "unavailable", f"{rid} cannot be supplied; Rs {refunded} deposit refunded to {r['who']}")
+    return {"ok": True, "code": "UNAVAILABLE", "refunded": refunded, "request": dict(r)}
 
 
 def reference(store, rid):

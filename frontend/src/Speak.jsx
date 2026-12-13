@@ -13,6 +13,28 @@ const T = {
 
 const isOpen = (i) => i.kind === 'open'
 
+function ReqStatus({ x, busy, onAnswer }) {
+  const q = x.quote
+  const price = q && <div style={{ textAlign: 'right' }}><b className="num">{rs(q.total)}</b><small className="hint" style={{ display: 'block' }}>{rs(q.unit_price)} each{q.delivery > 0 ? ` + ${rs(q.delivery)} delivery` : ''}</small></div>
+  if (x.status === 'DECLINED') return <span className="pill mute">Declined</span>
+  if (x.status === 'UNAVAILABLE') return <span className="pill bad">Not available. Deposit refunded</span>
+  if (x.status === 'ACCEPTED') return <div style={{ textAlign: 'right' }}>{price}<span className="pill ok">Accepted, {rs(x.deposit)} held</span></div>
+  if (q && (x.status === 'QUOTED' || x.status === 'REPRICED')) {
+    const was = x.status === 'REPRICED' && x.accepted_quote
+    return (
+      <div style={{ textAlign: 'right' }}>
+        {was && <small className="hint" style={{ display: 'block' }}>Price changed from {rs(x.accepted_quote.total)}</small>}
+        {price}
+        <div className="row" style={{ justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
+          <button className="btn ghost" disabled={busy} onClick={() => onAnswer(x.id, false)}>Decline</button>
+          <button className="btn primary" disabled={busy} onClick={() => onAnswer(x.id, true)}>Accept</button>
+        </div>
+      </div>
+    )
+  }
+  return <span className="pill warn">Needs a price</span>
+}
+
 export default function Speak({ state, health, refresh }) {
   const [lang, setLang] = useState(null) // follows whatever the villager speaks
   const [msgs, setMsgs] = useState([{ role: 'agent', text: GREET }])
@@ -89,6 +111,16 @@ export default function Speak({ state, health, refresh }) {
     setBusy(false); sending.current = false
   }
 
+  const answer = async (id, yes) => {
+    if (sending.current) return
+    sending.current = true; setBusy(true)
+    try {
+      const r = await (yes ? api.accept(id) : api.decline(id))
+      push({ role: 'agent', text: yes ? `Accepted. A deposit of ${rs(r.request.deposit)} is held in your wallet and refunded if the order does not go ahead.` : `Declined.${r.refunded ? ` ${rs(r.refunded)} refunded.` : ''}` })
+      await refresh()
+    } catch (e) { push({ role: 'agent', text: e.message }) }
+    setBusy(false); sending.current = false
+  }
   const me = state.me
   const l = lang || 'en'
   const waiting = me.requests || []
@@ -176,9 +208,7 @@ export default function Speak({ state, health, refresh }) {
               {waiting.map((x) => (
                 <div className="order-line" key={x.id}>
                   <div className="grow"><b>{x.qty} × {x.name?.en}</b>{x.name?.[l] && x.name[l] !== x.name.en && <span>{x.name[l]}</span>}</div>
-                  {x.quote
-                    ? <div style={{ textAlign: 'right' }}><b className="num">{rs(x.quote.total)}</b><small className="hint" style={{ display: 'block' }}>{rs(x.quote.unit_price)} each{x.quote.delivery > 0 ? ` + ${rs(x.quote.delivery)} delivery` : ''}</small></div>
-                    : <span className="pill warn">Needs a price</span>}
+                  <ReqStatus x={x} busy={busy} onAnswer={answer} />
                 </div>
               ))}
             </div>

@@ -76,3 +76,46 @@ def test_reference_failure_falls_back_to_hand_quote(monkeypatch):
     monkeypatch.setattr(gnani, "chat", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("down")))
     r = c.post(f"/api/requests/{rid}/reference").json()
     assert not r["ok"] and r["code"] == "NO_REFERENCE"
+
+
+def test_accept_holds_a_deposit_on_the_quote_and_decline_refunds_it():
+    rid = _req()
+    start = store.pay.available("HH-01")
+    quotes.quote(store, rid, 1500, 60)
+    r = c.post(f"/api/requests/{rid}/accept").json()
+    assert r["request"]["status"] == "ACCEPTED" and r["request"]["deposit"] == 150  # 5% of 2 x 1500
+    assert store.pay.available("HH-01") == start - 150
+    d = c.post(f"/api/requests/{rid}/decline").json()
+    assert d["refunded"] == 150 and store.pay.available("HH-01") == start and store.pay.verify()["ok"]
+    assert c.post(f"/api/requests/{rid}/decline").status_code == 400
+
+
+def test_price_change_after_accept_needs_a_fresh_yes_and_adjusts_the_deposit():
+    rid = _req()
+    start = store.pay.available("HH-01")
+    quotes.quote(store, rid, 1500)
+    quotes.accept(store, rid, "HH-01")
+    r = quotes.quote(store, rid, 2000, 80)
+    assert r["code"] == "REPRICED" and store.pay.available("HH-01") == start - 150  # old hold stays until they answer
+    assert quotes.accept(store, rid, "HH-01")["request"]["deposit"] == 200
+    assert store.pay.available("HH-01") == start - 200
+
+
+def test_out_of_stock_refunds_and_closes_the_request():
+    rid = _req()
+    start = store.pay.available("HH-01")
+    quotes.quote(store, rid, 1500)
+    quotes.accept(store, rid, "HH-01")
+    assert c.post(f"/api/requests/{rid}/unavailable").json()["refunded"] == 150
+    assert store.pay.available("HH-01") == start
+    assert not quotes.quote(store, rid, 1000)["ok"]
+
+
+def test_accept_needs_a_quote_enough_money_and_the_right_household():
+    rid = _req()
+    assert c.post(f"/api/requests/{rid}/accept").status_code == 400  # nothing quoted yet
+    quotes.quote(store, rid, 1500)
+    assert not quotes.accept(store, rid, "HH-02")["ok"]
+    store.pay.funds["HH-01"] = 10
+    assert quotes.accept(store, rid, "HH-01")["code"] == "INSUFFICIENT_FUNDS"
+    assert next(x for x in store.requests if x["id"] == rid)["status"] == "QUOTED"
