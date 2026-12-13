@@ -58,6 +58,7 @@ class Store:
             self.trip = None
             self.online = {}
             self.online_prices = {}
+            self.requests = []
             self.cycle = {"id": "C-2026-51", "status": "OPEN", "village": "Hosahalli", "shg": SHG_NAME}
             self._seed()
 
@@ -166,7 +167,9 @@ class Store:
                 "skus": [self.sku_view(s) for s in SKUS],
                 "households": [{k: h[k] for k in ("id", "name", "name_kn", "type", "shg", "verified", "weeks", "device", "phone")}
                                for h in self.hh.values()],
-                "me": {"id": me, "profile": self.hh[me], **self.my_summary(me)},
+                "me": {"id": me, "profile": self.hh[me], **self.my_summary(me),
+                       "requests": [dict(r) for r in reversed(self.requests) if r["hh"] == me]},
+                "requests": [dict(r) for r in reversed(self.requests)],
                 "ledger": self.ledger[-80:][::-1],
                 "ledger_total": len(self.ledger),
                 "alerts": self.alerts[::-1],

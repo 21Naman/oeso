@@ -315,6 +315,52 @@ export function Handover({ state, refresh, notify }) {
   )
 }
 
+/* ---------------------------------------------------------------- Requests (city shop) */
+const ago = (ts) => {
+  let t = typeof ts === 'number' ? (ts < 1e12 ? ts * 1000 : ts) : Date.parse(ts)
+  if (!t || Number.isNaN(t)) return ''
+  const s = Math.max(0, Math.floor((Date.now() - t) / 1000))
+  if (s < 60) return 'just now'
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`
+  return `${Math.floor(s / 86400)} d ago`
+}
+
+export function Requests({ state }) {
+  const all = state?.requests || []
+  const rows = all.filter((r) => !r.status || r.status === 'open' || r.status === 'OPEN' || r.status === 'needs_price' || r.status === 'NEW').slice().sort((a, b) => (Number(b.ts) || Date.parse(b.ts) || 0) - (Number(a.ts) || Date.parse(a.ts) || 0))
+  const homes = new Set(rows.map((r) => r.hh || r.who)).size
+  return (
+    <div className="stack">
+      <div className="stats">
+        <div className="stat"><small>Open requests</small><b><Num value={rows.length} /></b></div>
+        <div className="stat"><small>Households asking</small><b><Num value={homes} /></b></div>
+      </div>
+      {rows.length === 0 ? (
+        <Reveal><p className="lede">Nothing waiting. Requests appear here when someone asks for an item we have no price for.</p></Reveal>
+      ) : (
+        <div className="panel tight">
+          {rows.map((r, i) => {
+            const orig = r.lang && r.lang !== 'en' ? r.name?.[r.lang] : ''
+            return (
+              <Reveal key={r.id} delay={Math.min(i, 8) * 40} className="req-row">
+                <div className="grow">
+                  <b>{r.name?.en || orig || 'Item'}</b>
+                  {orig && orig !== r.name?.en && <span>{orig}</span>}
+                  <span>{r.who || hhName(state, r.hh)} · {ago(r.ts)}</span>
+                </div>
+                <span className="num req-qty">{r.qty}</span>
+                <span className="pill warn">Needs a price</span>
+              </Reveal>
+            )
+          })}
+        </div>
+      )}
+      <p className="hint">Quoting a price arrives in the next layer.</p>
+    </div>
+  )
+}
+
 /* ---------------------------------------------------------------- Activity (agent trace) */
 export function Activity({ state, onClose }) {
   return (

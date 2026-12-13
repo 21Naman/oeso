@@ -2,7 +2,7 @@ const call = async (url, opts) => {
   const r = await fetch(url, opts)
   if (!r.ok) {
     const body = await r.json().catch(() => ({}))
-    throw new Error(body.detail || r.statusText)
+    throw new Error(typeof body.detail === 'string' ? body.detail : 'Something went wrong. Please try again.')
   }
   return r.status === 204 ? null : r.json()
 }

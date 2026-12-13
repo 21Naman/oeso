@@ -3,7 +3,8 @@
 ## How a pooled cycle works
 Every week the village opens one buying cycle. Suppliers publish tier prices: the more the whole village orders together, the lower the price drops. When the cycle locks on Saturday evening, everyone pays the same final tier price for the same item. There is no bargaining and no private deals, so nobody can be charged more than a neighbour.
 
-## Who pays whom
+## Who holds the money, and who pays whom
+Nobody holds the group's money, because there is no group wallet and no group treasurer.
 Each household commits only its own money, for its own order. No one collects money for the group and no one holds a common wallet. Payment is taken from each household only when the cycle locks, and only for the final tier price. If the cycle does not reach the first tier, the household simply pays the normal shop price or does not buy.
 
 ## Fair-share caps

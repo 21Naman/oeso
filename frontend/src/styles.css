@@ -227,3 +227,18 @@ pre.brief { margin: 0; white-space: pre-wrap; font-family: var(--body); font-siz
 .stepper i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 700; border: 1px solid var(--line2); }
 .stepper.done { color: var(--ink); } .stepper.done i { background: var(--grad); border-color: transparent; color: #fff; }
 select.input { appearance: none; }
+
+/* roles and requests */
+.roles small { display: block; padding: 0 10px 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
+.seg-v { display: flex; flex-direction: column; gap: 2px; padding: 3px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.seg-v button { padding: 7px 12px; min-height: 34px; border-radius: 9px; font-size: 13.5px; font-weight: 500; color: var(--muted); text-align: left; transition: background-color .18s, color .18s; }
+.seg-v button:hover { color: var(--ink); }
+.seg-v button.on { background: rgba(139, 92, 246, .2); color: #fff; }
+.req-row { display: flex; align-items: center; gap: 14px; padding: 16px 22px; border-bottom: 1px solid var(--line); }
+.req-row:last-child { border: 0; }
+.req-row b { font-family: var(--display); font-weight: 600; display: block; }
+.req-row .grow span { color: var(--muted); font-size: 13px; display: block; }
+.req-qty { color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { font-size: 11.5px; color: var(--muted); border: 1px solid var(--line2); border-radius: 99px; padding: 2px 9px; }
+.block + .block { margin-top: 26px; }

@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import agents, config, forecast, gnani, logistics, online
+from . import agents, config, forecast, gnani, logistics, online, openreq
 from .payments import DEPOSIT_PCT
 from .catalog import SKU_BY_ID
 from .store import store
@@ -17,8 +17,12 @@ ME = "HH-01"
 
 
 class Item(BaseModel):
-    sku_id: str
-    qty: int
+    sku_id: Optional[str] = None
+    name: Optional[str] = None
+    qty: int = Field(..., ge=-1000, le=1000)
+    kind: Optional[str] = None
+    original: Optional[str] = None
+    notes: Optional[str] = None
 
 
 class ChatIn(BaseModel):
@@ -27,9 +31,10 @@ class ChatIn(BaseModel):
 
 
 class CommitIn(BaseModel):
-    items: List[Item]
+    items: List[Item] = Field(..., max_length=12)
     lang: str = "kn"
     deposit: bool = True
+    source: str = "text"
 
 
 class OnlineAdd(BaseModel):
@@ -76,21 +81,41 @@ def reset():
     return {"ok": True}
 
 
+def _open_name(it, lang):
+    orig = it.get("original") or it["name_en"]
+    return {"en": it["name_en"], "kn": orig if lang == "kn" else it["name_en"], "hi": orig if lang == "hi" else it["name_en"]}
+
+
+def _item_view(i, lang):
+    if i["kind"] == "open":
+        return {"kind": "open", "sku_id": None, "name": _open_name(i, lang), "qty": i["qty"], "unit": None,
+                "price_now": None, "retail": None, "notes": i.get("notes", "")}
+    sku = SKU_BY_ID[i["sku_id"]]
+    return {"kind": "pooled", "sku_id": sku["id"], "name": sku["names"], "qty": i["qty"], "unit": sku["unit"],
+            "price_now": store.sku_view(sku)["price"], "retail": sku["retail"], "notes": i.get("notes", "")}
+
+
 def _parsed_response(text, lang_hint, extra=None):
-    name = store.hh[ME]["name_kn"] if (lang_hint or "") == "kn" and store.hh[ME]["name_kn"] else store.hh[ME]["name"]
     res = agents.intake(text, lang_hint)
-    lang = res["language"]
+    lang, intent = res["language"], res["intent"]
     name = store.hh[ME]["name_kn"] if lang == "kn" and store.hh[ME]["name_kn"] else store.hh[ME]["name"]
-    items = [{**i, "name": SKU_BY_ID[i["sku_id"]]["names"], "unit": SKU_BY_ID[i["sku_id"]]["unit"],
-              "price_now": store.sku_view(SKU_BY_ID[i["sku_id"]])["price"],
-              "retail": SKU_BY_ID[i["sku_id"]]["retail"]} for i in res["items"]]
-    return {"transcript": text, "language": lang, "items": items, "via": res["via"], "ms": res["ms"],
-            "reply": agents.reply_for_parse(res["items"], lang, name), **(extra or {})}
+    out = {"transcript": text, "language": lang, "intent": intent, "items": [], "answer": None,
+           "via": res["via"], "ms": res["ms"], **(extra or {})}
+    if intent == "question":
+        a = agents.ask(text, lang)
+        out["answer"] = {"text": a["answer"], "sources": a["sources"], "tool_calls": [{"tool": c["tool"]} for c in a["tool_calls"]], "via": a["via"]}
+        out["reply"] = a["answer"]
+    elif intent == "status":
+        out["reply"] = agents.reply_for_status(store.my_summary(ME), openreq.list_for(store, ME), lang)
+    else:
+        out["items"] = [_item_view(i, lang) for i in res["items"]]
+        out["reply"] = agents.reply_for_parse(res["items"], lang, name)
+    return out
 
 
 @app.post("/api/chat")
 def chat(body: ChatIn):
-    return _parsed_response(body.text.strip(), body.lang)
+    return _parsed_response(body.text.strip(), body.lang, {"source": "text"})
 
 
 @app.post("/api/voice")
@@ -108,13 +133,22 @@ def voice(audio: UploadFile = File(...), lang: Optional[str] = Form(None)):
     store.add_trace("Intake", "stt", f"Gnani Prisma v3.0 heard ({s['language'] or '?'}): {s['transcript']}", s["ms"])
     if not s["transcript"]:
         raise HTTPException(422, "No speech detected.")
-    return _parsed_response(s["transcript"], s["language"] or lang, {"stt_ms": s["ms"]})
+    return _parsed_response(s["transcript"], s["language"] or lang, {"stt_ms": s["ms"], "source": "voice"})
 
 
 @app.post("/api/commit")
 def commit(body: CommitIn):
     results = []
     for it in body.items:
+        if it.kind == "open" or not it.sku_id:
+            nm = (it.name or "").strip()
+            r = openreq.create(store, ME, {"en": nm, "kn": it.original or nm, "hi": it.original or nm}, it.qty,
+                               it.notes or "", body.lang if body.lang in ("kn", "hi", "en") else "en", body.source)
+            r.pop("request", None)
+            r["sku_id"] = None
+            r["name"] = nm[:80]
+            results.append(r)
+            continue
         r = store.commit(ME, it.sku_id, it.qty, source="voice/text", deposit=body.deposit)
         r["sku_id"] = it.sku_id
         results.append(r)
@@ -125,7 +159,7 @@ def commit(body: CommitIn):
             store.add_trace("Guardian", "flag", f"held {it.qty}× {it.sku_id} (risk {r.get('score')})")
         if "tier_crossed" in r.get("events", []):
             store.add_trace("Market", "tier", f"{it.sku_id} crossed a tier: everyone now pays Rs {r['price']}")
-    return {"results": results, "reply": agents.reply_for_commit(results, body.lang), "me": store.my_summary(ME)}
+    return {"results": results, "reply": agents.reply_for_commit(results, body.lang), "me": {**store.my_summary(ME), "requests": openreq.list_for(store, ME)}}
 
 
 @app.post("/api/tts")
