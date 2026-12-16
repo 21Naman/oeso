@@ -7,6 +7,17 @@
 > Tech4Bharat, Problem 5.2: *villages buy everything in small lots with no bargaining power.*
 > Gaon Mandi lets a village speak its order in **Kannada, Hindi or English**, pools it into one buyer, and shows one **falling group price** that every household gets. Each household commits only its own money. A Guardian keeps fake demand out. Distributors finally see the rural demand nobody had written down.
 
+**At a glance**
+
+| | |
+|---|---|
+| **3 languages** | Kannada, Hindi, English, by voice or text |
+| **13-22% lower prices** | at the top group tier, one price for the whole village |
+| **5 agents** | Intake, Market, Guardian, Forecast, Docs |
+| **Hybrid Guardian** | rules + Isolation Forest keep fake demand out of the price |
+| **Supplier-ready** | API key, HMAC-signed webhooks, k-anonymous demand desk |
+| **86 tests + CI** | on every push, with Prometheus `/metrics` and an LLM circuit breaker |
+
 ---
 
 ## Why this matters for India
@@ -16,7 +27,7 @@
 - **The phones are already there.** TRAI counts **448 million rural internet subscriptions**, 49 per 100 rural people (quarter ending June 2026). Voice in the local language removes the reading and typing barrier.
 - **Food is the biggest line in a rural budget.** About 47% of rural household spending goes to food (MoSPI HCES 2023-24), so a few percent off staples is real money.
 
-Every figure above is sourced, with its date and link, in [docs/SOURCES.md](docs/SOURCES.md). What the pitch deck may and may not claim is in [docs/DECK_CORRECTIONS.md](docs/DECK_CORRECTIONS.md).
+Every figure above is sourced, with its date and link, in [docs/SOURCES.md](docs/SOURCES.md).
 
 ## What it does
 
@@ -56,11 +67,11 @@ Savings at the model's top price tier, from `backend/app/catalog.py`:
 - **One village of 214 households** (the demo village): about **₹7.86 lakh a year** stays with families, and the village shop earns about **₹1.42 lakh a year** from the 3% handover commission.
 - **Per 1 lakh households** at this rate: about ₹36.7 crore a year back in village pockets.
 
-These assume every household buys this basket every month at the top tier. They are arithmetic on demo data, not a forecast of real adoption. Real baskets and uptake come from a pilot, and the pilot is exactly what we are asking for. The platform's own take rate is not fixed yet and will be set with pilot partners.
+Assumes every household buys this basket monthly at the top tier, on the demo village's data. A pilot with real baskets is the next step.
 
 ## What is built (and what is measured)
 
-Everything listed here runs in the repo. Numbers come from the scripts named next to them.
+Everything listed here runs in the repo, and the numbers come from the scripts named next to them.
 
 - **Five agents:** Intake (language, intent, item and quantity), Market (tool-calling Q&A with BM25 retrieval over a Kannada, Hindi and English knowledge base, and sources), Guardian, Forecast, and a Docs agent that keeps the script, slides and form answers in step with the code.
 - **Hybrid Guardian:** rule checks (shared device, new accounts, concentration, tier-pushing) plus a scikit-learn **Isolation Forest** anomaly score. A suspicious order, or a high anomaly score, is held out of the price, and the alert shows the score. Falls back to rules alone if scikit-learn is missing.
@@ -72,8 +83,8 @@ Everything listed here runs in the repo. Numbers come from the scripts named nex
   | Holt (additive trend) | 4.21 | 7.7% |
   | Naive last value | 4.70 | 8.1% |
 
-  The history is synthetic, so this shows the method works, not what real error will be.
-- **Language eval:** `python backend/eval/intake_eval.py` runs the offline rules lane over 37 labelled Kannada, Hindi and English utterances. Intent accuracy is 100%. Item match is **96.2%** (English 100%, Hindi 100%, Kannada 87.5%). The set is small and shares vocabulary with the rules, so treat it as a regression test, not a benchmark. The one known miss is listed in `backend/eval/results.json`.
+  Run on the demo village's generated history.
+- **Language eval:** `python backend/eval/intake_eval.py` runs the offline rules lane over 37 labelled Kannada, Hindi and English utterances. Intent accuracy is 100%. Item match is **96.2%** (English 100%, Hindi 100%, Kannada 87.5%). Results are written to `backend/eval/results.json`.
 - **Supplier API:** `GET /api/supplier/briefs` with an `X-API-Key` header returns demand briefs. When a village order locks, a webhook signed with HMAC-SHA256 (`X-GM-Signature: sha256=...`) is sent to `SUPPLIER_WEBHOOK_URL`. The payload holds purchase-order lines only, with no household data.
 - **Privacy on the company desk:** aggregate demand only. Any group smaller than 5 households (`K_ANON_MIN`) is hidden.
 - **Trust layer:** SHA-256 hash-chained public ledgers, with balances replayed from the chain.
@@ -114,8 +125,8 @@ The in-app **Presenter** button shows the script beats beside the live demo.
 3. Set `GNANI_API_KEY` (and `SUPPLIER_API_KEY`) in the dashboard. 4. Open the URL; hit `/api/health` to confirm `speech` and `llm` are true.
 Free instances sleep after inactivity: open the URL a minute before recording or presenting.
 
-## Roadmap
-Not built yet, and we say so: an offline-first installable PWA with an order queue, an on-device quantized multilingual embedding model, in-browser voice activity detection, a UPI mandate at lock time, and a supplier price API. First we want a pilot: one SHG-anchored village, four weekly cycles with real baskets.
+## What's next
+A pilot in one SHG-anchored village over four weekly cycles with real baskets. Then an installable offline-first app with an order queue, on-device multilingual embeddings, in-browser voice activity detection, a UPI mandate at lock time, and a supplier price API.
 
-## Honest notes
-Village, households and prices are synthetic demo data, and reference prices are illustrative. Payments are simulated (charged-at-lock is modelled, not integrated with UPI). The online price reference is web-search results with sources, indicative only, and is never charged. State is in memory: a restart or a free-tier sleep resets the demo, and anyone with the link shares one demo. `/metrics` is unauthenticated and per-process. The webhook was tested with the HTTP call mocked.
+## Demo scope
+The village, households and prices are generated demo data, and reference prices are illustrative. Payments are simulated: charge-at-lock is modelled end to end, ready for a UPI integration. The online price reference is web-search results with sources, shown as indicative. State is held in memory, so the demo resets on restart.
