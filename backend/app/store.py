@@ -12,6 +12,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
+from . import anomaly
 from .catalog import (HOUSEHOLDS, SEED_TARGETS, SHG_NAME, SHOPKEEPER, SKU_BY_ID, SKUS,
                       SUPPLIERS, make_rng, seed_commits)
 from .payments import DEPOSIT_PCT, InsufficientFunds, PayLedger, deposit_for
@@ -206,9 +207,16 @@ class Store:
         total = others + qty
         if total >= 20 and qty / total > 0.30:
             add("CONCENTRATION", f"One account holds {round(100 * qty / total)}% of this pool", 40)
-        if tier_price(sku, total) < tier_price(sku, others):
+        push = tier_price(sku, total) < tier_price(sku, others)
+        if push:
             add("TIER_PUSH", "This order alone moves the whole village to a cheaper tier", 30)
-        return flags, sum(f["points"] for f in flags)
+        score = sum(f["points"] for f in flags)
+        # learned second opinion (None when scikit-learn is missing: rules only)
+        cap = sku["cap"] * (3 if h["type"] == "business" else 1)
+        an = anomaly.score(anomaly.features(len(dup), h["weeks"], qty, cap, others, push))
+        if anomaly.is_anomalous(an):
+            add("ANOMALY", f"Order pattern is unusual for this village (anomaly score {an})", 0)
+        return flags, score, an
 
     def _alert(self, severity, title, detail, hhs, sku_id):
         a = {"id": f"AL-{len(self.alerts) + 1:03d}", "ts": now_iso(), "severity": severity, "title": title,
@@ -266,9 +274,11 @@ class Store:
                 self._release(hh_id, prev, sku_id, "replaced")
             self.pay.place_hold(hh_id, dep, f"{sku_id} deposit")
             others = before_qty - (prev["qty"] if prev and prev["status"] == "ACTIVE" else 0)
-            flags, score = self._guardian(h, sku, qty, others)
-            status = "QUARANTINED" if score >= QUARANTINE_AT else "ACTIVE"
-            self.commits[key] = {"qty": qty, "status": status, "flags": flags, "score": score, "ts": now_iso(), "deposit": dep}
+            flags, score, an = self._guardian(h, sku, qty, others)
+            # hybrid: a rule hit OR a high anomaly score holds the demand out of the price
+            status = "QUARANTINED" if score >= QUARANTINE_AT or anomaly.is_anomalous(an) else "ACTIVE"
+            self.commits[key] = {"qty": qty, "status": status, "flags": flags, "score": score, "anomaly": an,
+                                 "ts": now_iso(), "deposit": dep}
             events = []
             if status == "QUARANTINED":
                 ring = [o["id"] for o in self.hh.values() if o["device"] == h["device"]]
@@ -276,14 +286,17 @@ class Store:
                     if oh in ring and os_ == sku_id and oc["status"] == "ACTIVE":
                         oc["status"] = "QUARANTINED"
                 self._log("FLAG", hh_id, sku_id, qty, None,
-                          f"quarantined (risk {score}): " + "; ".join(f["label"] for f in flags))
+                          f"quarantined (risk {score}, anomaly {an}): " + "; ".join(f["label"] for f in flags))
                 existing = next((a for a in self.alerts if a["status"] == "OPEN" and a["sku"] == sku_id
                                  and set(a["hhs"]) & set(ring)), None)
                 if existing:
                     existing["hhs"] = sorted(set(existing["hhs"]) | set(ring))
                     existing["detail"] = self._ring_text(existing["hhs"], sku_id)
+                    alert = existing
                 else:
-                    self._alert("high", "Possible fake-demand ring", self._ring_text(ring, sku_id), ring, sku_id)
+                    alert = self._alert("high", "Possible fake-demand ring", self._ring_text(ring, sku_id), ring, sku_id)
+                alert.setdefault("scores", {})[hh_id] = {"risk": score, "anomaly": an}
+                alert["anomaly"] = max(v["anomaly"] or 0 for v in alert["scores"].values()) if an is not None else None
                 events.append("quarantined")
             else:
                 self._log("COMMIT" if not prev else "UPDATE", hh_id, sku_id, qty, tier_price(sku, self.effective(sku_id)),
@@ -296,7 +309,7 @@ class Store:
                           f"{sku['names']['en']} reached {after_qty} units: everyone now pays Rs {after_price}")
             nxt = next_tier(sku, after_qty)
             return {"ok": True, "code": status, "events": events, "price": after_price,
-                    "price_before": before_price, "qty": after_qty, "flags": flags, "score": score, "deposit": dep,
+                    "price_before": before_price, "qty": after_qty, "flags": flags, "score": score, "anomaly": an, "deposit": dep,
                     "next_min": nxt[0] if nxt else None, "next_price": nxt[1] if nxt else None,
                     "need": (nxt[0] - after_qty) if nxt else 0}
 
@@ -431,7 +444,7 @@ class Store:
                                 "verified": False, "weeks": 0, "device": "DEV-X9", "phone": f"+91 70•••{i + 10:02d}0"}
                 self.pay.topup(hid, 500)
             r = self.commit(hid, "oil", 5, source="unknown")
-            return {"hh": hid, **{k: r.get(k) for k in ("code", "price", "price_before", "events", "flags", "score", "deposit")}}
+            return {"hh": hid, **{k: r.get(k) for k in ("code", "price", "price_before", "events", "flags", "score", "anomaly", "deposit")}}
 
     def add_trace(self, agent, kind, text, ms=None, meta=None):
         with self._mx:

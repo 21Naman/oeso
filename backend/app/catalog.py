@@ -12,19 +12,19 @@ SKUS = [
         "id": "dal", "unit": "1 kg pack", "retail": 165, "cap": 6, "supplier": "sup1",
         "ref_price": 160, "tiers": [(40, 155), (120, 146), (240, 139)],
         "names": {"en": "Toor Dal", "kn": "ತೊಗರಿ ಬೇಳೆ", "hi": "तूर दाल"},
-        "aliases": ["ತೊಗರಿ", "ಬೇಳೆ", "दाल", "dal", "daal", "bele", "toor", "tuvar", "thogari"],
+        "aliases": ["ತೊಗರಿ", "ಬೇಳೆ", "दाल", "dal", "daal", "bele", "toor", "tuvar", "thogari", "bele"],
     },
     {
         "id": "oil", "unit": "1 L pouch", "retail": 145, "cap": 6, "supplier": "sup1",
         "ref_price": 141, "tiers": [(40, 136), (100, 128), (200, 121)],
         "names": {"en": "Sunflower Oil", "kn": "ಎಣ್ಣೆ", "hi": "तेल"},
-        "aliases": ["ಎಣ್ಣೆ", "तेल", "तैल", "oil", "enne", "tel", "tail"],
+        "aliases": ["ಎಣ್ಣೆ", "तेल", "तैल", "oil", "enne", "tel", "tail", "sunflower"],
     },
     {
         "id": "detergent", "unit": "1 kg pack", "retail": 110, "cap": 4, "supplier": "sup2",
         "ref_price": 106, "tiers": [(30, 102), (80, 95)],
         "names": {"en": "Washing Powder", "kn": "ಸೋಪಿನ ಪುಡಿ", "hi": "कपड़े धोने का पाउडर"},
-        "aliases": ["ಸೋಪು", "ಡಿಟರ್ಜೆಂಟ್", "ಪುಡಿ", "सर्फ", "डिटर्जेंट", "पाउडर", "detergent", "surf", "powder", "soap"],
+        "aliases": ["ಸೋಪು", "ಸೋಪಿನ", "washing", "ಡಿಟರ್ಜೆಂಟ್", "ಪುಡಿ", "सर्फ", "डिटर्जेंट", "पाउडर", "detergent", "surf", "powder", "soap"],
     },
     {
         "id": "compost", "unit": "5 kg bag", "retail": 190, "cap": 10, "supplier": "sup3",

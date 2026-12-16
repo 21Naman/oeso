@@ -1,0 +1,382 @@
+[
+ {
+  "text": "I need 2 rice and 1 oil",
+  "lang": "en",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "rice",
+    "qty": 2
+   },
+   {
+    "sku": "oil",
+    "qty": 1
+   }
+  ]
+ },
+ {
+  "text": "please give me three dal",
+  "lang": "en",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "dal",
+    "qty": 3
+   }
+  ]
+ },
+ {
+  "text": "I want 4 washing powder",
+  "lang": "en",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "detergent",
+    "qty": 4
+   }
+  ]
+ },
+ {
+  "text": "send 2 led bulb",
+  "lang": "en",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "bulb",
+    "qty": 2
+   }
+  ]
+ },
+ {
+  "text": "need 5 vermicompost",
+  "lang": "en",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "compost",
+    "qty": 5
+   }
+  ]
+ },
+ {
+  "text": "one oil and two rice",
+  "lang": "en",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "oil",
+    "qty": 1
+   },
+   {
+    "sku": "rice",
+    "qty": 2
+   }
+  ]
+ },
+ {
+  "text": "I would like 2 toor dal and 2 sunflower oil",
+  "lang": "en",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "dal",
+    "qty": 2
+   },
+   {
+    "sku": "oil",
+    "qty": 2
+   }
+  ]
+ },
+ {
+  "text": "get me 1 oil lamp",
+  "lang": "en",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "open",
+    "qty": 1
+   }
+  ]
+ },
+ {
+  "text": "I need a rice cooker",
+  "lang": "en",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "open",
+    "qty": 1
+   }
+  ]
+ },
+ {
+  "text": "how does the group price work?",
+  "lang": "en",
+  "intent": "question",
+  "items": []
+ },
+ {
+  "text": "what happens to my deposit",
+  "lang": "en",
+  "intent": "question",
+  "items": []
+ },
+ {
+  "text": "where is my order",
+  "lang": "en",
+  "intent": "status",
+  "items": []
+ },
+ {
+  "text": "order status",
+  "lang": "en",
+  "intent": "status",
+  "items": []
+ },
+ {
+  "text": "can I cancel before the cycle locks?",
+  "lang": "en",
+  "intent": "question",
+  "items": []
+ },
+ {
+  "text": "मुझे दो चावल चाहिए",
+  "lang": "hi",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "rice",
+    "qty": 2
+   }
+  ]
+ },
+ {
+  "text": "मुझे 3 तेल और 1 दाल चाहिए",
+  "lang": "hi",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "oil",
+    "qty": 3
+   },
+   {
+    "sku": "dal",
+    "qty": 1
+   }
+  ]
+ },
+ {
+  "text": "चार खाद चाहिए",
+  "lang": "hi",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "compost",
+    "qty": 4
+   }
+  ]
+ },
+ {
+  "text": "mujhe 2 chawal aur 2 tel chahiye",
+  "lang": "hi",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "rice",
+    "qty": 2
+   },
+   {
+    "sku": "oil",
+    "qty": 2
+   }
+  ]
+ },
+ {
+  "text": "मुझे एक बल्ब चाहिए",
+  "lang": "hi",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "bulb",
+    "qty": 1
+   }
+  ]
+ },
+ {
+  "text": "दो सर्फ चाहिए",
+  "lang": "hi",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "detergent",
+    "qty": 2
+   }
+  ]
+ },
+ {
+  "text": "मुझे पाँच किलो चावल चाहिए",
+  "lang": "hi",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "rice",
+    "qty": 5
+   }
+  ]
+ },
+ {
+  "text": "मुझे एक साबुन चाहिए",
+  "lang": "hi",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "open",
+    "qty": 1
+   }
+  ]
+ },
+ {
+  "text": "कीमत कैसे तय होती है?",
+  "lang": "hi",
+  "intent": "question",
+  "items": []
+ },
+ {
+  "text": "मेरा ऑर्डर कहाँ है",
+  "lang": "hi",
+  "intent": "status",
+  "items": []
+ },
+ {
+  "text": "क्या मैं ऑर्डर रद्द कर सकता हूँ",
+  "lang": "hi",
+  "intent": "question",
+  "items": []
+ },
+ {
+  "text": "mujhe teen dal chahiye",
+  "lang": "hi",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "dal",
+    "qty": 3
+   }
+  ]
+ },
+ {
+  "text": "ನನಗೆ ಎರಡು ಅಕ್ಕಿ ಬೇಕು",
+  "lang": "kn",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "rice",
+    "qty": 2
+   }
+  ]
+ },
+ {
+  "text": "ನನಗೆ ಮೂರು ಎಣ್ಣೆ ಮತ್ತು ಒಂದು ತೊಗರಿ ಬೇಳೆ ಬೇಕು",
+  "lang": "kn",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "oil",
+    "qty": 3
+   },
+   {
+    "sku": "dal",
+    "qty": 1
+   }
+  ]
+ },
+ {
+  "text": "ನನಗೆ ನಾಲ್ಕು ಗೊಬ್ಬರ ಬೇಕು",
+  "lang": "kn",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "compost",
+    "qty": 4
+   }
+  ]
+ },
+ {
+  "text": "ನನಗೆ ಎರಡು ಬಲ್ಬ್ ಬೇಕು",
+  "lang": "kn",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "bulb",
+    "qty": 2
+   }
+  ]
+ },
+ {
+  "text": "ನನಗೆ ಒಂದು ಸೋಪಿನ ಪುಡಿ ಬೇಕು",
+  "lang": "kn",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "detergent",
+    "qty": 1
+   }
+  ]
+ },
+ {
+  "text": "ondu akki mattu eradu enne beku",
+  "lang": "kn",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "rice",
+    "qty": 1
+   },
+   {
+    "sku": "oil",
+    "qty": 2
+   }
+  ]
+ },
+ {
+  "text": "nanage 2 bele beku",
+  "lang": "kn",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "dal",
+    "qty": 2
+   }
+  ]
+ },
+ {
+  "text": "ನನಗೆ ಒಂದು ಪಿಂಪಲ್ ಪ್ಯಾಚ್ ಬೇಕು",
+  "lang": "kn",
+  "intent": "order",
+  "items": [
+   {
+    "sku": "open",
+    "qty": 1
+   }
+  ]
+ },
+ {
+  "text": "ಬೆಲೆ ಹೇಗೆ ನಿರ್ಧಾರವಾಗುತ್ತದೆ?",
+  "lang": "kn",
+  "intent": "question",
+  "items": []
+ },
+ {
+  "text": "ನನ್ನ ಆರ್ಡರ್ ಎಲ್ಲಿ",
+  "lang": "kn",
+  "intent": "status",
+  "items": []
+ },
+ {
+  "text": "ಠೇವಣಿ ಎಷ್ಟು?",
+  "lang": "kn",
+  "intent": "question",
+  "items": []
+ }
+]

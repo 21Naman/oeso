@@ -2,9 +2,10 @@
 
 This is deliberately transparent (no black box): a distributor can read the arithmetic.
 """
+import random
 import statistics
 
-from .catalog import SKU_BY_ID, SKUS, SUPPLIERS, VILLAGES, history_for
+from .catalog import BASE_WEEKLY, GROWTH, SKU_BY_ID, SKUS, SUPPLIERS, VILLAGES, history_for
 from .store import next_tier, tier_price
 
 FESTIVAL_UPLIFT = {"rice": 1.10, "dal": 1.12, "oil": 1.22, "detergent": 1.08, "compost": 0.95, "bulb": 1.15}
@@ -21,6 +22,61 @@ def forecast_series(hist, uplift=1.0, weeks=4):
         v = (level + trend * k) * uplift
         pts.append({"week": k, "value": round(v), "low": max(0, round(v - 1.28 * sigma)), "high": round(v + 1.28 * sigma)})
     return pts
+
+
+def holt_forecast(hist, weeks=4):
+    """Holt's additive-trend exponential smoothing (the Holt-Winters family without a seasonal term: weekly history
+    here is too short, 8 points, to estimate one). alpha/beta are chosen on a small grid by in-sample one-step SSE.
+    Plain python, no dependency."""
+    best = None
+    for alpha in (0.2, 0.4, 0.6, 0.8):
+        for beta in (0.05, 0.1, 0.2, 0.4):
+            level, trend, sse = hist[0], hist[1] - hist[0], 0.0
+            for y in hist[1:]:
+                sse += (y - (level + trend)) ** 2
+                new = alpha * y + (1 - alpha) * (level + trend)
+                trend = beta * (new - level) + (1 - beta) * trend
+                level = new
+            if best is None or sse < best[0]:
+                best = (sse, level, trend)
+    _, level, trend = best
+    return [max(0, round(level + trend * k)) for k in range(1, weeks + 1)]
+
+
+def _long_history(sku_id, scale, seed, n):
+    """Same synthetic generator as catalog.history_for, extended to n weeks so there are weeks to hold out."""
+    rng = random.Random(f"{sku_id}-{seed}-long")
+    return [max(1, round(BASE_WEEKLY[sku_id] * scale * GROWTH[sku_id] ** (w / 2) * rng.uniform(0.9, 1.1))) for w in range(n)]
+
+
+def backtest(total_weeks=20, train_weeks=8, horizon=4):
+    """Rolling-origin backtest over every village x SKU: train on the latest `train_weeks`, forecast `horizon` weeks
+    that the model never saw, repeat as the origin moves. Compares the transparent model, Holt, and a naive
+    last-value baseline (festival uplift off: the synthetic history has no festival). Data is synthetic."""
+    models = {"transparent": lambda h: [p["value"] for p in forecast_series(h, 1.0, horizon)],
+              "holt_winters": lambda h: holt_forecast(h, horizon),
+              "naive_last": lambda h: [h[-1]] * horizon}
+    acc = {m: {"abs": [], "pct": [], "by_sku": {}} for m in models}
+    for sku in SKUS:
+        for v in VILLAGES:
+            series = _long_history(sku["id"], v["scale"], v["name"], total_weeks)
+            for t in range(train_weeks, total_weeks - horizon + 1):
+                train, actual = series[t - train_weeks:t], series[t:t + horizon]
+                for m, fn in models.items():
+                    for f, a in zip(fn(train), actual):
+                        acc[m]["abs"].append(abs(f - a))
+                        acc[m]["pct"].append(abs(f - a) / a * 100)
+                        acc[m]["by_sku"].setdefault(sku["id"], []).append((abs(f - a), abs(f - a) / a * 100))
+    out = {"setup": {"series": len(SKUS) * len(VILLAGES), "total_weeks": total_weeks, "train_weeks": train_weeks,
+                     "horizon": horizon, "data": "synthetic (catalog generator, extended)"}, "models": {}}
+    for m, a in acc.items():
+        out["models"][m] = {
+            "mae": round(statistics.mean(a["abs"]), 2), "mape_pct": round(statistics.mean(a["pct"]), 2),
+            "n_forecasts": len(a["abs"]),
+            "by_sku": {k: {"mae": round(statistics.mean(x for x, _ in r), 2), "mape_pct": round(statistics.mean(y for _, y in r), 2)}
+                       for k, r in a["by_sku"].items()}}
+    out["best_by_mae"] = min(out["models"], key=lambda m: out["models"][m]["mae"])
+    return out
 
 
 def build(festival=True):

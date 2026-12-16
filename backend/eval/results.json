@@ -1,0 +1,172 @@
+{
+  "backtest": {
+    "setup": {
+      "series": 36,
+      "total_weeks": 20,
+      "train_weeks": 8,
+      "horizon": 4,
+      "data": "synthetic (catalog generator, extended)"
+    },
+    "models": {
+      "transparent": {
+        "mae": 3.6,
+        "mape_pct": 6.24,
+        "n_forecasts": 1296,
+        "by_sku": {
+          "rice": {
+            "mae": 4.59,
+            "mape_pct": 5.93
+          },
+          "dal": {
+            "mae": 4.83,
+            "mape_pct": 7.03
+          },
+          "oil": {
+            "mae": 6.31,
+            "mape_pct": 6.21
+          },
+          "detergent": {
+            "mae": 2.34,
+            "mape_pct": 6.16
+          },
+          "compost": {
+            "mae": 2.18,
+            "mape_pct": 5.89
+          },
+          "bulb": {
+            "mae": 1.35,
+            "mape_pct": 6.22
+          }
+        }
+      },
+      "holt_winters": {
+        "mae": 4.21,
+        "mape_pct": 7.67,
+        "n_forecasts": 1296,
+        "by_sku": {
+          "rice": {
+            "mae": 5.19,
+            "mape_pct": 6.97
+          },
+          "dal": {
+            "mae": 6.44,
+            "mape_pct": 9.4
+          },
+          "oil": {
+            "mae": 6.34,
+            "mape_pct": 6.53
+          },
+          "detergent": {
+            "mae": 3.03,
+            "mape_pct": 7.91
+          },
+          "compost": {
+            "mae": 2.59,
+            "mape_pct": 7.2
+          },
+          "bulb": {
+            "mae": 1.65,
+            "mape_pct": 7.98
+          }
+        }
+      },
+      "naive_last": {
+        "mae": 4.7,
+        "mape_pct": 8.14,
+        "n_forecasts": 1296,
+        "by_sku": {
+          "rice": {
+            "mae": 5.29,
+            "mape_pct": 6.92
+          },
+          "dal": {
+            "mae": 6.37,
+            "mape_pct": 9.22
+          },
+          "oil": {
+            "mae": 9.05,
+            "mape_pct": 8.82
+          },
+          "detergent": {
+            "mae": 2.69,
+            "mape_pct": 6.98
+          },
+          "compost": {
+            "mae": 3.0,
+            "mape_pct": 8.3
+          },
+          "bulb": {
+            "mae": 1.81,
+            "mape_pct": 8.59
+          }
+        }
+      }
+    },
+    "best_by_mae": "transparent"
+  },
+  "intake": {
+    "via": "rules (no LLM)",
+    "per_language": {
+      "en": {
+        "n": 14,
+        "n_orders": 9,
+        "intent": 14,
+        "item_exact": 9,
+        "item_sku": 9,
+        "intent_acc": 1.0,
+        "item_exact_acc": 1.0,
+        "item_sku_acc": 1.0
+      },
+      "hi": {
+        "n": 12,
+        "n_orders": 9,
+        "intent": 12,
+        "item_exact": 9,
+        "item_sku": 9,
+        "intent_acc": 1.0,
+        "item_exact_acc": 1.0,
+        "item_sku_acc": 1.0
+      },
+      "kn": {
+        "n": 11,
+        "n_orders": 8,
+        "intent": 11,
+        "item_exact": 7,
+        "item_sku": 7,
+        "intent_acc": 1.0,
+        "item_exact_acc": 0.875,
+        "item_sku_acc": 0.875
+      },
+      "all": {
+        "n": 37,
+        "n_orders": 26,
+        "intent": 37,
+        "item_exact": 25,
+        "item_sku": 25,
+        "intent_acc": 1.0,
+        "item_exact_acc": 0.962,
+        "item_sku_acc": 0.962
+      }
+    },
+    "misses": [
+      {
+        "text": "nanage 2 bele beku",
+        "lang": "kn",
+        "want_intent": "order",
+        "got_intent": "order",
+        "want": [
+          [
+            "dal",
+            2
+          ]
+        ],
+        "got": [
+          [
+            "open",
+            2
+          ]
+        ]
+      }
+    ]
+  }
+}
