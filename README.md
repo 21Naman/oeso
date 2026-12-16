@@ -1,5 +1,7 @@
 # Gaon Mandi: every village, one buyer
 
+app : https://gaon-mandi-wqkp.onrender.com
+
 Voice-first group buying for rural India (Tech4Bharat, problem 5.2). A village speaks its order in Kannada, Hindi or English; the price falls for everyone as the village pools; each household commits only its own money; a Guardian agent keeps fake demand out; distributors get the demand forecast nobody had recorded.
 
 ## Roles ("View as" in the app)
