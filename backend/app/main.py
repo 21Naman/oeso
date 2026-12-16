@@ -2,18 +2,47 @@ import json
 import time
 from typing import List, Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import agents, config, company, forecast, gnani, fulfil, openreq, quotes
+from . import agents, config, company, forecast, gnani, fulfil, openreq, quotes, supplier
 from .payments import DEPOSIT_PCT
 from .catalog import SKU_BY_ID
 from .store import store
 
 app = FastAPI(title="Gaon Mandi", version="1.0")
 ME = "HH-01"
+
+# Prometheus counters, dependency-free: {(method, route, status): count} and {route: seconds}
+_req_count, _req_secs = {}, {}
+
+
+@app.middleware("http")
+async def _metrics_mw(request: Request, call_next):
+    t0 = time.time()
+    status = 500
+    try:
+        resp = await call_next(request)
+        status = resp.status_code
+        return resp
+    finally:
+        route = getattr(request.scope.get("route"), "path", None) or "unmatched"  # template, so ids do not blow up labels
+        k = (request.method, route, status)
+        _req_count[k] = _req_count.get(k, 0) + 1
+        _req_secs[route] = _req_secs.get(route, 0.0) + time.time() - t0
+
+
+@app.get("/metrics")
+def metrics():
+    out = ["# TYPE gm_http_requests_total counter"]
+    out += [f'gm_http_requests_total{{method="{m}",route="{r}",status="{s}"}} {n}' for (m, r, s), n in sorted(_req_count.items())]
+    out.append("# TYPE gm_http_request_seconds_sum counter")
+    out += [f'gm_http_request_seconds_sum{{route="{r}"}} {v:.6f}' for r, v in sorted(_req_secs.items())]
+    out += ["# TYPE gm_llm_fallbacks_total counter", f"gm_llm_fallbacks_total {gnani.stats['llm_fallbacks']}",
+            "# TYPE gm_llm_circuit_open gauge", f"gm_llm_circuit_open {int(gnani.breaker['opened_at'] is not None)}"]
+    return Response("\n".join(out) + "\n", media_type="text/plain; version=0.0.4")
 
 
 class Item(BaseModel):
@@ -64,7 +93,9 @@ def health():
 
 @app.get("/api/state")
 def state():
-    return store.snapshot(ME)
+    snap = store.snapshot(ME)  # may auto-lock at the deadline
+    supplier.notify_locked(snap["receipts"])
+    return snap
 
 
 @app.post("/api/reset")
@@ -187,6 +218,13 @@ def get_forecast(festival: bool = True):
     return forecast.build(festival)
 
 
+@app.get("/api/supplier/briefs")
+def supplier_briefs(x_api_key: Optional[str] = Header(None), festival: bool = True):
+    if not supplier.key_ok(x_api_key):
+        raise HTTPException(401, "Missing or wrong X-API-Key.")
+    return supplier.briefs(festival)
+
+
 @app.get("/api/supplier-brief/{sku_id}")
 def supplier_brief(sku_id: str, festival: bool = True):
     if sku_id not in SKU_BY_ID:
@@ -227,6 +265,7 @@ def explain(alert_id: str, lang: str = "en"):
 @app.post("/api/lock")
 def lock():
     r = store.lock()
+    supplier.notify_locked(r)
     store.add_trace("Market", "lock", "Cycle locked: one clearing price per item, purchase orders drafted")
     return r
 

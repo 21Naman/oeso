@@ -11,7 +11,8 @@ def setup_function():
     store.reset()
 
 
-def test_company_page_is_public_and_shows_committed_demand_and_long_tail():
+def test_company_page_is_public_and_shows_committed_demand_and_long_tail(monkeypatch):
+    monkeypatch.setenv("K_ANON_MIN", "1")  # single-household demo data; k-anonymity is tested in test_layer6_*
     store.commit("HH-01", "oil", 6)
     rid = openreq.create(store, "HH-01", {"en": "Rice cooker"}, 2, "", "en", "text")["request_id"]
     quotes.quote(store, rid, 1500)

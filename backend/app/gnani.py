@@ -4,6 +4,7 @@ Endpoints and field names follow https://docs.gnani.ai (STT REST v3, TTS REST, c
 Every call degrades gracefully: with no key the app still runs on rule-based fallbacks.
 """
 import json
+import os
 import time
 
 import httpx
@@ -20,6 +21,23 @@ def _post(url, **kw):
         time.sleep(1.2)
         r = _client.post(url, **kw)
     return r
+
+
+# Circuit breaker for the LLM: after N consecutive failures chat() fails fast until a cooldown passes, and the
+# callers in agents.py (which already catch any exception) use their rules/retrieval fallbacks.
+LLM_TIMEOUT = httpx.Timeout(float(os.getenv("LLM_TIMEOUT_S", "12")), connect=5.0)
+BREAKER_FAILS = int(os.getenv("LLM_BREAKER_FAILS", "3"))
+BREAKER_COOLDOWN = float(os.getenv("LLM_BREAKER_COOLDOWN_S", "30"))
+breaker = {"fails": 0, "opened_at": None}
+stats = {"llm_fallbacks": 0}
+
+
+class CircuitOpen(RuntimeError):
+    pass
+
+
+def breaker_reset():
+    breaker.update(fails=0, opened_at=None)
 
 
 def speech_enabled():
@@ -62,6 +80,24 @@ def tts(text: str, lang="kn"):
 
 def chat(messages, tools=None, json_mode=False, max_tokens=700, temperature=0.3):
     """OpenAI-compatible chat completion. Thinking is switched off: this is an interactive voice product."""
+    if breaker["opened_at"] is not None:
+        if time.time() - breaker["opened_at"] < BREAKER_COOLDOWN:
+            stats["llm_fallbacks"] += 1
+            raise CircuitOpen("LLM circuit open")
+        breaker["opened_at"] = None  # cooldown over: let one trial call through (half-open)
+    try:
+        msg = _chat(messages, tools, json_mode, max_tokens, temperature)
+    except Exception:
+        stats["llm_fallbacks"] += 1
+        breaker["fails"] += 1
+        if breaker["fails"] >= BREAKER_FAILS:
+            breaker["opened_at"] = time.time()
+        raise
+    breaker["fails"] = 0
+    return msg
+
+
+def _chat(messages, tools, json_mode, max_tokens, temperature):
     payload = {"model": config.LLM_MODEL, "messages": messages, "temperature": temperature, "max_tokens": max_tokens}
     if config.LLM_BASE.startswith(config.GNANI_BASE):
         payload["reasoning_effort"] = "none"
@@ -72,6 +108,6 @@ def chat(messages, tools=None, json_mode=False, max_tokens=700, temperature=0.3)
         payload["response_format"] = {"type": "json_object"}
     r = _post(f"{config.LLM_BASE}/chat/completions",
                      headers={"Authorization": f"Bearer {config.LLM_KEY}", "Content-Type": "application/json"},
-                     content=json.dumps(payload))
+                     content=json.dumps(payload), timeout=LLM_TIMEOUT)
     r.raise_for_status()
     return r.json()["choices"][0]["message"]

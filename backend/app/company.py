@@ -4,19 +4,41 @@ Three honest sections: what is committed this cycle (paid deposits only), what t
 (built on demo history, labelled), and what villagers asked for that nobody stocks yet.
 """
 import html
+import os
+import re
 import statistics
 from collections import defaultdict
 
 from . import forecast
+
+SUPPRESSED = "fewer than {k} households"
+
+
+def k_min():
+    """k-anonymity floor: an aggregate built from fewer households than this is not shown. Env K_ANON_MIN, default 5."""
+    try:
+        return max(1, int(os.environ.get("K_ANON_MIN", "5")))
+    except ValueError:
+        return 5
+
+
+def mask_phone(text):
+    """Keep only the last 2 digits of any phone-like number, for log lines."""
+    return re.sub(r"\+?\d[\d •\-]{7,}\d", lambda m: "***" + re.sub(r"\D", "", m.group())[-2:], str(text))
+
 
 QUOTED = ("ACCEPTED", "ORDERED", "PACKED", "AT_VILLAGE", "DELIVERED")
 
 
 def data(store):
     snap = store.snapshot()
+    k = k_min()
     pooled = [{"item": s["names"]["en"], "supplier": s["supplier"], "committed": s["qty"], "interest": s["interest_qty"],
                "price": s["price"], "retail": s["retail"], "next_min": s["next_min"], "next_price": s["next_price"],
                "households": s["participants"]} for s in snap["skus"]]
+    # Price tiers are public catalogue facts, but committed and interest volumes reveal individual households when few.
+    pooled = [p if p["households"] >= k else {**p, "committed": None, "interest": None, "households": None, "suppressed": SUPPRESSED.format(k=k)}
+              for p in pooled]
     fc = [{"item": f["names"]["en"], "units": f["district_next_month"], "price": f["guaranteed_price"],
            "revenue": f["supplier_revenue"], "villages": len(f["villages"])} for f in forecast.build(True)]
     groups = defaultdict(lambda: {"item": "", "households": set(), "units": 0, "agreed": 0, "prices": []})
@@ -32,7 +54,13 @@ def data(store):
     asked = sorted(({"item": g["item"], "households": len(g["households"]), "units": g["units"], "agreed": g["agreed"],
                      "median_price": round(statistics.median(g["prices"])) if g["prices"] else None} for g in groups.values()),
                    key=lambda x: (-x["households"], -x["units"]))
+    asked = [a if a["households"] >= k else {"item": None, "households": None, "units": None, "agreed": None, "median_price": None,
+                                             "suppressed": SUPPRESSED.format(k=k)} for a in asked]
     return {"cycle_status": snap["cycle"]["status"], "pooled": pooled, "forecast": fc, "asked": asked}
+
+
+def _cell(row, key, fmt=lambda v: v):
+    return row["suppressed"] if row.get("suppressed") else fmt(row[key])
 
 
 def _rs(n):
@@ -47,13 +75,14 @@ def _table(head, rows):
 
 def render(d):
     pooled = _table(["Item", "Supplier", "Committed units", "Interest only", "Clearing price", "Next tier", "Households"],
-                    [[p["item"], p["supplier"], p["committed"], p["interest"], _rs(p["price"]),
-                      f"{p['next_min']} units at {_rs(p['next_price'])}" if p["next_min"] else "Best tier reached", p["households"]]
+                    [[p["item"], p["supplier"], _cell(p, "committed"), _cell(p, "interest"), _rs(p["price"]),
+                      f"{p['next_min']} units at {_rs(p['next_price'])}" if p["next_min"] else "Best tier reached", _cell(p, "households")]
                      for p in d["pooled"]])
     fc = _table(["Item", "Next month, district", "Price you could guarantee", "Pre-paid volume"],
                 [[f["item"], f"{f['units']} units across {f['villages']} villages", _rs(f["price"]), _rs(f["revenue"])] for f in d["forecast"]])
     asked = _table(["Asked for", "Households", "Units", "Price agreed by", "Typical quote"],
-                   [[a["item"], a["households"], a["units"], f"{a['agreed']} household(s)", _rs(a["median_price"])] for a in d["asked"]])
+                   [[a["item"] or "Other request", _cell(a, "households"), _cell(a, "units"),
+                     _cell(a, "agreed", lambda v: f"{v} household(s)"), _cell(a, "median_price", _rs)] for a in d["asked"]])
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gaon Mandi demand desk</title><style>
 :root{{color-scheme:dark;--bg:#0b0a10;--ink:#f2f0fa;--mute:#a9a4c0;--line:#272339;--p:#8b5cf6}}
