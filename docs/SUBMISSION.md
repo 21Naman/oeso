@@ -20,7 +20,7 @@ Revenue: success fee from suppliers and brands on guaranteed locked volume; dema
 [WRITE THIS FROM YOUR REAL CALLS. Cover the six field questions: what they buy and where; past pooling and what happened; who they would trust to hold goods; shopkeeper reaction; what reaches them online; how far they travel. If no calls happened, write NA. Do not invent interviews.]
 
 ## Tests
-65 passed, 1 warning in 2.78s
+86 passed, 1 warning in 6.80s
 
 ## Remaining items you provide
 - Theme: Rural FMCG and logistics

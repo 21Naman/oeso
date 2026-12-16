@@ -90,7 +90,7 @@
 - Real: voice pipeline, intent routing, quotes, deposits and refunds, pickup codes, forecast maths, ledgers, web-search price reference
 - Simulated: payments (UPI in production), village data and history, supplier tier tables, city and village shop roles
 - Not claimed: live Amazon, Flipkart or Instamart prices; we do not scrape
-- Quality: 65 passed, 1 warning in 2.78s
+- Quality: 86 passed, 1 warning in 6.80s
 
 ## Slide 16: Path to a venture
 - Pilot: one SHG-anchored village, 4 weekly cycles, real baskets
