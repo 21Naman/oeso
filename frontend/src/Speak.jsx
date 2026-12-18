@@ -19,13 +19,14 @@ function Timeline({ x }) {
   return (
     <div className="timeline">
       {STEPS.map(([k, label], i) => <span key={k} className={`tl ${i <= at ? 'on' : ''}`}>{label}</span>)}
-      {x.status === 'AT_VILLAGE' && x.otp && <div className="otp">Pickup code <b className="num">{x.otp}</b><small>Show this at the village shop. Pay {rs(x.quote.total - (x.deposit || 0))} on pickup.</small></div>}
+      {x.status === 'AT_VILLAGE' && x.otp && <div className="otp">Pickup code <b className="num">{x.otp}</b><small>Show this at the village shop. {x.batch_id ? 'Already paid. Nothing due at pickup.' : `Pay ${rs(x.quote.total - (x.deposit || 0))} on pickup.`}</small></div>}
     </div>
   )
 }
 
 function ReqStatus({ x, busy, onAnswer }) {
   const q = x.quote
+  if (x.batch_id) return <div style={{ textAlign: 'right' }}><b className="num">{rs(q.total)} paid at lock</b><Timeline x={x} /></div>
   if (['ORDERED', 'PACKED', 'AT_VILLAGE', 'DELIVERED'].includes(x.status)) return <div style={{ textAlign: 'right' }}><b className="num">{rs(q.total)}</b><Timeline x={x} /></div>
   const price = q && <div style={{ textAlign: 'right' }}><b className="num">{rs(q.total)}</b><small className="hint" style={{ display: 'block' }}>{rs(q.unit_price)} each{q.delivery > 0 ? ` + ${rs(q.delivery)} delivery` : ''}</small></div>
   if (x.status === 'DECLINED') return <span className="pill mute">Declined</span>
@@ -215,7 +216,7 @@ export default function Speak({ state, health, refresh }) {
         </Reveal>
         {waiting.length > 0 && (
           <Reveal className="block">
-            <div className="eyebrow">{waiting.some((x) => x.quote) ? 'Your requests' : 'Waiting for a price'}</div>
+            <div className="eyebrow">{waiting.some((x) => x.batch_id) ? 'Orders and pickup' : waiting.some((x) => x.quote) ? 'Your requests' : 'Waiting for a price'}</div>
             <div style={{ marginTop: 10 }}>
               {waiting.map((x) => (
                 <div className="order-line" key={x.id}>

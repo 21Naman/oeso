@@ -27,7 +27,7 @@ def _locked(fn):
 
 
 def _find(store, rid):
-    return next((r for r in store.requests if r["id"] == rid), None)
+    return next((r for r in store.requests if r["id"] == rid and not r.get("batch_id")), None)
 
 
 def _amount(snippet):

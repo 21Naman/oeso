@@ -29,6 +29,7 @@ LLM_KEY = os.getenv("LLM_API_KEY", GNANI_API_KEY)
 LLM_MODEL = os.getenv("LLM_MODEL", "evon-v3.5")
 
 STATIC_DIR = Path(os.getenv("STATIC_DIR", ROOT.parent / "frontend" / "dist"))
+OIL_WALKTHROUGH = os.getenv("GAON_MANDI_OIL_WALKTHROUGH") == "1"
 CORPUS_DIR = ROOT / "corpus"
 DOCS_DIR = Path(os.getenv("DOCS_DIR", ROOT.parent / "docs"))
 

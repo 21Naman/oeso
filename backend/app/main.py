@@ -94,7 +94,12 @@ def health():
 @app.get("/api/state")
 def state():
     snap = store.snapshot(ME)  # may auto-lock at the deadline
-    supplier.notify_locked(snap["receipts"])
+    snap["pickup_commission_pct"] = fulfil.COMMISSION_PCT
+    for request in snap["requests"]:
+        if request["status"] in ("PACKED", "AT_VILLAGE"):
+            request["pickup_commission"] = fulfil.commission_for(request)
+    if not store.oil_walkthrough:
+        supplier.notify_locked(snap["receipts"])
     return snap
 
 
@@ -102,6 +107,11 @@ def state():
 def reset():
     store.reset()
     return {"ok": True}
+
+
+@app.post("/api/sim/biscuit")
+def biscuit_demo():
+    return openreq.start_biscuit_demo(store, ME)
 
 
 def _open_name(it, lang):
@@ -240,6 +250,11 @@ def sim_crowd():
     return {"events": events}
 
 
+@app.post("/api/sim/oil-neighbours")
+def oil_neighbours():
+    return _answer(store.oil_neighbours(ME))
+
+
 @app.post("/api/sim/attack/{i}")
 def sim_attack(i: int):
     if not 0 <= i < 8:
@@ -265,7 +280,8 @@ def explain(alert_id: str, lang: str = "en"):
 @app.post("/api/lock")
 def lock():
     r = store.lock()
-    supplier.notify_locked(r)
+    if not store.oil_walkthrough:
+        supplier.notify_locked(r)
     store.add_trace("Market", "lock", "Cycle locked: one clearing price per item, purchase orders drafted")
     return r
 
@@ -336,6 +352,16 @@ def request_ordered(rid: str):
 @app.post("/api/shipments/pack")
 def shipments_pack():
     return _answer(fulfil.pack(store))
+
+
+@app.post("/api/shipments/oil/prepare")
+def prepare_oil_shipment():
+    return _answer(fulfil.prepare_oil_batch(store))
+
+
+@app.post("/api/shipments/oil/pack")
+def pack_oil_shipment():
+    return _answer(fulfil.pack_oil_batch(store))
 
 
 @app.post("/api/shipments/{sid}/receive")

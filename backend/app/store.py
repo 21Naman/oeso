@@ -12,7 +12,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import anomaly
+from . import anomaly, config
 from .catalog import (HOUSEHOLDS, SEED_TARGETS, SHG_NAME, SHOPKEEPER, SKU_BY_ID, SKUS,
                       SUPPLIERS, make_rng, seed_commits)
 from .payments import DEPOSIT_PCT, InsufficientFunds, PayLedger, deposit_for
@@ -41,8 +41,9 @@ def now_iso(offset_s=0):
 
 
 class Store:
-    def __init__(self):
+    def __init__(self, oil_walkthrough=False):
         self._mx = threading.RLock()
+        self.oil_walkthrough = oil_walkthrough
         self.reset()
 
     # ------------------------------------------------------------------ lifecycle
@@ -58,6 +59,7 @@ class Store:
             self.closes_at = time.time() + CYCLE_SECONDS
             self.trip = None
             self.requests = []
+            self.oil_batch = None
             self.shipment_seq = 0
             self.cycle = {"id": "C-2026-51", "status": "OPEN", "village": "Hosahalli", "shg": SHG_NAME}
             self._seed()
@@ -160,7 +162,8 @@ class Store:
             if self.cycle["status"] == "OPEN" and time.time() >= self.closes_at:
                 self.lock(auto=True)
             return {
-                "cycle": {**self.cycle, "remaining_s": self.remaining_s() if self.cycle["status"] == "OPEN" else 0,
+                "cycle": {**self.cycle, "oil_walkthrough": self.oil_walkthrough,
+                          "remaining_s": self.remaining_s() if self.cycle["status"] == "OPEN" else 0,
                           "deposit_pct": DEPOSIT_PCT},
                 "skus": [self.sku_view(s) for s in SKUS],
                 "households": [{k: h[k] for k in ("id", "name", "name_kn", "type", "shg", "verified", "weeks", "device", "phone")}
@@ -173,6 +176,7 @@ class Store:
                 "alerts": self.alerts[::-1],
                 "trace": self.trace[-40:][::-1],
                 "receipts": self.receipts,
+                "oil_batch": dict(self.oil_batch) if self.oil_batch else None,
                 "shopkeeper": SHOPKEEPER,
                 "village_savings": self._village_savings(),
                 "demand": self._demand_signal(),
@@ -343,7 +347,10 @@ class Store:
         with self._mx:
             if self.cycle["status"] != "OPEN":
                 return self.receipts
+            from . import fulfil
+
             per_hh, pos, refunded, applied = {}, {}, [], 0
+            route_oil = False
             for sku in SKUS:
                 sid = sku["id"]
                 mine = [(h, c) for (h, s), c in self.commits.items() if s == sid]
@@ -370,6 +377,9 @@ class Store:
                     continue
                 self._log("LOCK", None, sid, qty, price, f"clearing price Rs {price} for all {qty} units")
                 po = pos.setdefault(sku["supplier"], {"supplier": SUPPLIERS[sku["supplier"]], "lines": [], "total": 0})
+                oil_walkthrough_line = self.oil_walkthrough and sid == "oil" and qty == 40 and price == 136
+                route_oil = route_oil or oil_walkthrough_line
+                payee = fulfil.CITY if oil_walkthrough_line else sku["supplier"]
                 paid_qty = 0
                 for h, c in mine:
                     if c["status"] == "QUARANTINED":
@@ -378,7 +388,7 @@ class Store:
                         amount = c["qty"] * price
                         from_hold = min(c.get("deposit", 0), amount)
                         try:
-                            self.pay.pay(h, sku["supplier"], amount, from_hold, f"{sid} x{c['qty']} @ Rs {price}")
+                            self.pay.pay(h, payee, amount, from_hold, f"{sid} x{c['qty']} @ Rs {price}")
                         except InsufficientFunds:
                             self.pay.forfeit(h, sku["supplier"], c.get("deposit", 0), f"{sid}: could not pay at lock, deposit forfeited")
                             c["status"], c["deposit"] = "CANCELLED", 0
@@ -391,7 +401,12 @@ class Store:
                         r["total"] += amount
                         r["deposit"] += from_hold
                         r["saved"] += c["qty"] * (sku["retail"] - price)
-                po["lines"].append({"sku": sid, "name": sku["names"]["en"], "qty": paid_qty, "price": price})
+                supplier_price = fulfil.OIL_WHOLESALE_PRICE if oil_walkthrough_line else price
+                line = {"sku": sid, "name": sku["names"]["en"], "qty": paid_qty, "price": price}
+                if self.oil_walkthrough:
+                    line["supplier_price"] = supplier_price
+                    po["supplier_total"] = po.get("supplier_total", 0) + paid_qty * supplier_price
+                po["lines"].append(line)
                 po["total"] += paid_qty * price
             value = sum(p["total"] for p in pos.values())
             self.receipts = {
@@ -402,6 +417,8 @@ class Store:
                 "auto": auto,
             }
             self.cycle["status"] = "LOCKED"
+            if route_oil:
+                fulfil.create_oil_batch(self, per_hh.values())
             self._log("CYCLE_LOCK", note=f"{'Auto-locked at the deadline' if auto else 'Locked'}. Rs {value} of orders, each household charged only its own total.")
             return self.receipts
 
@@ -411,6 +428,32 @@ class Store:
             return {"remaining_s": seconds}
 
     # ------------------------------------------------------------------ demo simulations
+    def oil_neighbours(self, buyer):
+        with self._mx:
+            order = self.commits.get((buyer, "oil"), {})
+            if not self.oil_walkthrough or self.cycle["status"] != "OPEN" or self.remaining_s() == 0:
+                return {"ok": False, "code": "BAD_STATE", "reason": "Start with an open oil walkthrough."}
+            if self.effective("oil") != 35 or order.get("qty") != 1 or order.get("status") != "ACTIVE":
+                return {"ok": False, "code": "BAD_STATE", "reason": "First confirm one oil pack with your deposit, bringing the pool to 35."}
+            sku = SKU_BY_ID["oil"]
+            neighbours = []
+            for h in self.hh.values():
+                hid = h["id"]
+                if hid == buyer or not h["verified"] or (hid, "oil") in self.commits:
+                    continue
+                if self.pay.available(hid) < deposit_for(sku["retail"], 1):
+                    continue
+                _, risk, ml = self._guardian(h, sku, 1, 35 + len(neighbours))
+                if risk < QUARANTINE_AT and not anomaly.is_anomalous(ml):
+                    neighbours.append(hid)
+                if len(neighbours) == 5:
+                    break
+            if len(neighbours) != 5:
+                return {"ok": False, "code": "BAD_STATE", "reason": "Five eligible demo neighbours are unavailable. Reset the walkthrough and retry."}
+            for hid in neighbours:
+                self.commit(hid, "oil", 1, source="demo neighbour")
+            return {"ok": True, "qty": self.effective("oil"), "price": tier_price(sku, self.effective("oil"))}
+
     def crowd_step(self):
         """The village 'wakes up': a few verified neighbours add orders, pushing pools toward their next tier."""
         with self._mx:
@@ -452,4 +495,4 @@ class Store:
                                "ms": ms, "meta": meta or {}})
 
 
-store = Store()
+store = Store(oil_walkthrough=config.OIL_WALKTHROUGH)

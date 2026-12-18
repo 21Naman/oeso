@@ -13,6 +13,7 @@ export const api = {
   health: () => call('/api/health'),
   state: () => call('/api/state'),
   reset: () => post('/api/reset'),
+  startBiscuitDemo: () => post('/api/sim/biscuit'),
   chat: (text, lang) => post('/api/chat', { text, lang }),
   voice: (blob, lang) => {
     const f = new FormData()
@@ -35,6 +36,9 @@ export const api = {
   forecast: (festival = true) => call(`/api/forecast?festival=${festival}`),
   brief: (sku, festival = true) => call(`/api/supplier-brief/${sku}?festival=${festival}`),
   crowd: () => post('/api/sim/crowd'),
+  oilNeighbours: () => post('/api/sim/oil-neighbours'),
+  prepareOilBatch: () => post('/api/shipments/oil/prepare'),
+  packOilBatch: () => post('/api/shipments/oil/pack'),
   attack: (i) => post(`/api/sim/attack/${i}`),
   resolve: (id, approve) => post(`/api/alerts/${id}/resolve`, { approve }),
   explain: (id, lang) => call(`/api/alerts/${id}/explain?lang=${lang}`),

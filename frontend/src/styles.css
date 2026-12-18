@@ -41,6 +41,11 @@ p { text-wrap: pretty; }
 .nav-item.on::before { content: ''; position: absolute; left: -14px; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--grad); }
 .nav-item .badge { margin-left: auto; background: var(--bad); color: #1a0b10; font-size: 11px; font-weight: 700; border-radius: 99px; padding: 0 7px; }
 .rail-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding: 0 4px; }
+.rail-foot > a { text-align: center; text-decoration: none; }
+.biscuit-demo { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; padding: 16px 20px; margin-bottom: 20px; background: rgba(139, 92, 246, .09); border: 1px solid rgba(139, 92, 246, .35); border-radius: 14px; }
+.biscuit-demo b { display: block; margin-top: 3px; }
+.biscuit-demo p { margin: 4px 0 0; }
+.biscuit-demo a { text-decoration: none; }
 .status { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--muted); padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .status div { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .led { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); display: inline-block; margin-right: 7px; }

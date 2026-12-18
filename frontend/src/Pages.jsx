@@ -38,31 +38,43 @@ function Item({ s, i }) {
 export function Market({ state, refresh, notify }) {
   const [running, setRunning] = useState(false)
   const vs = state.village_savings
+  const walkthrough = state.cycle.oil_walkthrough
+  const oil = state.skus.find((s) => s.id === 'oil')
+  const buyer = state.me.lines.find((line) => line.sku === 'oil')
+  const canAddFive = oil.qty === 35 && buyer?.qty === 1 && buyer.status === 'ACTIVE'
   const crowd = async () => {
     setRunning(true)
-    for (let i = 0; i < 7; i++) {
-      const r = await api.crowd()
-      await refresh()
-      const hit = r.events.find((e) => e.price < e.price_before)
-      if (hit) notify(`Price drop: everyone now pays ${rs(hit.price)}`)
-      await new Promise((res) => setTimeout(res, 700))
-    }
-    setRunning(false)
+    try {
+      if (walkthrough) {
+        const result = await api.oilNeighbours()
+        await refresh()
+        notify(`${result.qty} oil packs committed. Everyone now pays ${rs(result.price)}.`)
+      } else {
+        for (let i = 0; i < 7; i++) {
+          const r = await api.crowd()
+          await refresh()
+          const hit = r.events.find((e) => e.price < e.price_before)
+          if (hit) notify(`Price drop: everyone now pays ${rs(hit.price)}`)
+          await new Promise((res) => setTimeout(res, 700))
+        }
+      }
+    } catch (e) { notify(e.message) }
+    finally { setRunning(false) }
   }
   return (
     <div className="stack">
       <Reveal>
         <div className="stats">
-          <div className="stat"><small>Households in</small><b><Num value={vs.households} /></b></div>
-          <div className="stat"><small>Village saving</small><b className="grad"><Num value={vs.saved} prefix="₹" /></b></div>
-          <div className="stat"><small>Committed · interest</small><b><Num value={state.demand.committed} /> <span style={{ color: 'var(--faint)', fontSize: 20 }}>· {state.demand.interest}</span></b></div>
+          <div className="stat"><small>Households in</small><b><Num value={walkthrough ? oil.participants : vs.households} /></b></div>
+          <div className="stat"><small>Village saving</small><b className="grad"><Num value={walkthrough ? oil.qty * oil.saved_per_unit : vs.saved} prefix="₹" /></b></div>
+          <div className="stat"><small>{walkthrough ? 'Oil packs committed' : 'Committed · interest'}</small><b><Num value={walkthrough ? oil.qty : state.demand.committed} /> {!walkthrough && <span style={{ color: 'var(--faint)', fontSize: 20 }}>· {state.demand.interest}</span>}</b></div>
         </div>
       </Reveal>
       <div className="row">
-        <button className="btn primary" disabled={running || state.cycle.status !== 'OPEN'} onClick={crowd}>{running ? 'Neighbours ordering…' : 'Simulate neighbours ordering'}</button>
+        <button className="btn primary" disabled={running || state.cycle.status !== 'OPEN' || (walkthrough && !canAddFive)} onClick={crowd}>{running ? 'Neighbours ordering…' : walkthrough ? 'Simulate 5 more oil packs' : 'Simulate neighbours ordering'}</button>
         <span className="hint">One price per item, the same for everyone. Tap an item for tiers.</span>
       </div>
-      <div className="panel tight">{state.skus.map((s, i) => <Item key={s.id} s={s} i={i} />)}</div>
+      <div className="panel tight">{(walkthrough ? [oil] : state.skus).map((s, i) => <Item key={s.id} s={s} i={i} />)}</div>
       <p className="hint">Demo data: village, households and suppliers are synthetic; reference prices are illustrative.</p>
     </div>
   )
@@ -226,7 +238,7 @@ export function Forecast() {
       <Reveal>
         <div className="stats">
           <div className="stat"><small>Next month, 6 villages</small><b className="grad"><Num value={f.district_next_month} /></b></div>
-          <div className="stat"><small>Price a supplier can guarantee</small><b><Num value={f.guaranteed_price} prefix="₹" /></b></div>
+          <div className="stat"><small>Indicative tier price</small><b><Num value={f.guaranteed_price} prefix="₹" /></b></div>
           <div className="stat"><small>Below shop price</small><b>{f.saving_vs_retail_pct}%</b></div>
         </div>
       </Reveal>
@@ -249,6 +261,7 @@ export function Handover({ state, refresh, notify }) {
   const r = state.receipts
   return (
     <div className="stack">
+      {state.oil_batch && <OilBatchSummary batch={state.oil_batch} />}
       <Parcels state={state} refresh={refresh} notify={notify} />
       <div className="row">
         <button className="btn primary" disabled={!open} onClick={async () => { await api.lock(); await refresh(); notify('Locked. Orders placed, deposits applied.') }}>{open ? 'Lock the cycle now' : r?.auto ? 'Auto-locked at the deadline' : 'Cycle locked'}</button>
@@ -270,8 +283,8 @@ export function Handover({ state, refresh, notify }) {
           <div className="eyebrow">Purchase orders</div>
           <div className="panel tight">{r.purchase_orders.map((p) => (
             <div key={p.supplier.id} className="item" style={{ padding: '18px 22px' }}>
-              <div className="row"><b style={{ fontFamily: 'var(--display)' }}>{p.supplier.name}</b><span className="hint">{p.supplier.city}</span><span className="grow" /><b className="num">{rs(p.total)}</b></div>
-              <div className="hint" style={{ marginTop: 6 }}>{p.lines.map((l) => `${l.qty} × ${l.name} @ ${rs(l.price)}`).join('  ·  ')}</div>
+              <div className="row"><b style={{ fontFamily: 'var(--display)' }}>{p.supplier.name}</b><span className="hint">{p.supplier.city}</span><span className="grow" /><b className="num">{rs(p.supplier_total ?? p.total)}</b></div>
+              <div className="hint" style={{ marginTop: 6 }}>{p.lines.map((l) => `${l.qty} × ${l.name} @ ${rs(l.supplier_price ?? l.price)}`).join('  ·  ')}</div>
             </div>))}</div>
         </Reveal>
         <Reveal className="stack">
@@ -299,7 +312,8 @@ const ago = (ts) => {
 
 function RequestRow({ r, state, refresh, notify, i }) {
   const orig = r.lang && r.lang !== 'en' ? r.name?.[r.lang] : ''
-  const [unit, setUnit] = useState(r.quote ? String(r.quote.unit_price) : '')
+  const walkthrough = r.demo === 'biscuit' && r.hh === state.me.id
+  const [unit, setUnit] = useState(r.quote ? String(r.quote.unit_price) : walkthrough ? '80' : '')
   const [dlv, setDlv] = useState(r.quote ? String(r.quote.delivery) : '')
   const [busy, setBusy] = useState(false)
   const [ref, setRef] = useState(r.reference || null)
@@ -333,6 +347,7 @@ function RequestRow({ r, state, refresh, notify, i }) {
           <b>{r.name?.en || orig || 'Item'}</b>
           {orig && orig !== r.name?.en && <span>{orig}</span>}
           <span>{r.who || hhName(state, r.hh)} · {ago(r.ts)}</span>
+          {walkthrough && <span>Walkthrough order · sample quote ₹80 per pack</span>}
         </div>
         <span className="num req-qty">{r.qty}</span>
         {r.status === 'ACCEPTED' ? <span className="pill ok">Accepted {rs(r.quote.total)}</span>
@@ -359,8 +374,11 @@ function RequestRow({ r, state, refresh, notify, i }) {
 }
 
 export function Requests({ state, refresh, notify }) {
-  const all = state?.requests || []
+  const all = (state?.requests || []).filter((r) => !r.batch_id)
   const rows = all.filter((r) => ['NEW', 'QUOTED', 'ACCEPTED', 'REPRICED'].includes(r.status)).slice().sort((a, b) => (Date.parse(b.ts) || 0) - (Date.parse(a.ts) || 0))
+  const demo = all.filter((r) => r.demo === 'biscuit')
+  const primary = rows.findIndex((r) => r.demo === 'biscuit' && r.hh === state.me.id)
+  if (primary > 0) rows.unshift(rows.splice(primary, 1)[0])
   const homes = new Set(rows.map((r) => r.hh || r.who)).size
   const waiting = rows.filter((r) => !r.quote).length
   return (
@@ -369,6 +387,7 @@ export function Requests({ state, refresh, notify }) {
         <div className="stat"><small>Need a price</small><b><Num value={waiting} /></b></div>
         <div className="stat"><small>Households asking</small><b><Num value={homes} /></b></div>
       </div>
+      {demo.length > 0 && <p className="hint"><b>Krack Jack biscuits</b> · {demo.reduce((sum, r) => sum + r.qty, 0)} packs requested across {new Set(demo.map((r) => r.hh)).size} demo households.</p>}
       {rows.length === 0 ? (
         <Reveal><p className="lede">Nothing waiting. Requests appear here when someone asks for an item we have no price for.</p></Reveal>
       ) : (
@@ -384,9 +403,40 @@ export function Requests({ state, refresh, notify }) {
 /* ---------------------------------------------------------------- Buy list (city shop) */
 const hostOf = (u) => { try { return new URL(u).hostname.replace('www.', '') } catch { return '' } }
 
+const OIL_STATUS = { READY: 'Paid at lock', ORDERED: 'Prepared', PACKED: 'In transit', AT_VILLAGE: 'At the kirana', DELIVERED: 'Picked up' }
+
+function OilBatchSummary({ batch, children }) {
+  const received = ['AT_VILLAGE', 'DELIVERED'].includes(batch.status)
+  return (
+    <section className="panel stack" aria-label="Oil batch">
+      <div className="row">
+        <div className="grow"><div className="eyebrow">{batch.id} · {batch.village}{batch.shipment && ` · ${batch.shipment}`}</div><h3>{batch.units} × {batch.product} at {rs(batch.unit_price)} per pack</h3></div>
+        <span className="pill ok">{OIL_STATUS[batch.status]}</span>
+      </div>
+      <div className="row"><b>{rs(batch.gross)} paid by households</b><span className="hint">{batch.picked_up_units} / {batch.units} packs picked up</span></div>
+      <div className="panel tight">
+        {[
+          ['Supplier proceeds', batch.supplier_net, `${rs(batch.wholesale)} at ${rs(batch.wholesale_unit_price)} wholesale per pack, less platform fee`],
+          ['City shop retains', batch.city_retains, 'Batch proceeds after wholesale, transport and kirana payout, before overhead'],
+          ['Kirana commission', batch.kirana_commission, `${rs(batch.kirana_earned)} earned so far · paid per successful pickup`],
+          ['Transport', batch.transport_fee, received ? 'Paid when the kirana received the shipment' : 'Payable when the kirana receives the shipment'],
+          ['Gaon Mandi fee', batch.platform_fee, `${batch.platform_fee_pct}% of wholesale value · ${received ? 'paid' : 'due at receipt'}`],
+        ].map(([label, value, detail]) => (
+          <div className="req-row" key={label}><div className="grow"><b>{label}</b><span>{detail}</span></div><b className="num">{rs(value)}</b></div>
+        ))}
+      </div>
+      {batch.transport && <p className="hint"><b>Simulated return-trip match:</b> {batch.transport.driver} returns to {batch.village}. Pickup {batch.transport.pickup_time} · {batch.transport.capacity} packs of spare capacity.</p>}
+      {children}
+      <p className="hint">Illustrative rates and transport. All wallet movements are simulated.</p>
+    </section>
+  )
+}
+
 export function BuyList({ state, refresh, notify }) {
   const [busy, setBusy] = useState(false)
-  const all = state?.requests || []
+  const all = (state?.requests || []).filter((r) => !r.batch_id)
+  const oilBatch = state.oil_batch
+  const oilReady = state.cycle.oil_walkthrough && state.cycle.status === 'OPEN' && state.skus.some((sku) => sku.id === 'oil' && sku.qty === 40)
   const toOrder = all.filter((r) => r.status === 'ACCEPTED')
   const ordered = all.filter((r) => r.status === 'ORDERED')
   const inTransit = all.filter((r) => r.status === 'PACKED')
@@ -409,12 +459,17 @@ export function BuyList({ state, refresh, notify }) {
   }
   return (
     <div className="stack">
+      {oilReady && <div className="row"><button className="btn primary" disabled={busy} onClick={() => run(() => api.lock(), 'Oil round locked. The batch is ready to prepare.')}>Lock oil round</button><span className="hint">40 packs at ₹136. Payments are collected at lock.</span></div>}
+      {oilBatch && <OilBatchSummary batch={oilBatch}>
+        {oilBatch.status === 'READY' && <div className="row"><button className="btn primary" disabled={busy} onClick={() => run(() => api.prepareOilBatch(), 'City shop prepared the oil batch.')}>Prepare oil batch</button></div>}
+        {oilBatch.status === 'ORDERED' && <div className="row"><button className="btn primary" disabled={busy} onClick={() => run(() => api.packOilBatch(), (result) => `${result.shipment} packed and assigned to a simulated return trip.`)}>Pack and match return trip</button></div>}
+      </OilBatchSummary>}
       <div className="stats">
         <div className="stat"><small>To order</small><b><Num value={toOrder.length} /></b></div>
         <div className="stat"><small>Ordered, to pack</small><b><Num value={ordered.length} /></b></div>
         <div className="stat"><small>On the way</small><b><Num value={inTransit.length} /></b></div>
       </div>
-      {toOrder.length + ordered.length + inTransit.length === 0 && <Reveal><p className="lede">Nothing to buy yet. Quoted requests appear here once the household accepts the price.</p></Reveal>}
+      {!oilReady && !oilBatch && toOrder.length + ordered.length + inTransit.length === 0 && <Reveal><p className="lede">Nothing to buy yet. Quoted requests appear here once the household accepts the price.</p></Reveal>}
       {toOrder.length > 0 && <Reveal className="stack">
         <div className="eyebrow">Order these</div>
         <div className="panel tight">{toOrder.map((r) => <Row key={r.id} r={r} action={<button className="btn primary" disabled={busy} onClick={() => run(() => api.ordered(r.id), `${r.name?.en} marked ordered`)}>Mark ordered</button>} />)}</div>
@@ -439,8 +494,10 @@ function Parcels({ state, refresh, notify }) {
   const all = state?.requests || []
   const packed = all.filter((r) => r.status === 'PACKED')
   const waiting = all.filter((r) => r.status === 'AT_VILLAGE')
+    .sort((a, b) => Number(b.hh === state.me.id) - Number(a.hh === state.me.id))
   const done = all.filter((r) => r.status === 'DELIVERED')
   const earned = done.reduce((a, r) => a + (r.commission || 0), 0)
+  const pending = [...packed, ...waiting].reduce((a, r) => a + (r.pickup_commission || 0), 0)
   const shipments = [...new Set(packed.map((r) => r.shipment))]
   const run = async (fn, msg) => {
     setBusy(true)
@@ -453,8 +510,10 @@ function Parcels({ state, refresh, notify }) {
       <div className="stats">
         <div className="stat"><small>Parcels coming</small><b><Num value={packed.length} /></b></div>
         <div className="stat"><small>Waiting for pickup</small><b><Num value={waiting.length} /></b></div>
-        <div className="stat"><small>Your commission</small><b className="grad"><Num value={earned} prefix="₹" /></b></div>
+        <div className="stat"><small>Pickup commission pending</small><b><Num value={pending} prefix="₹" /></b></div>
+        <div className="stat"><small>Pickup commission earned</small><b className="grad"><Num value={earned} prefix="₹" /></b></div>
       </div>
+      <p className="hint">The city shop pays {state.pickup_commission_pct}% of the product value after each successful handover, rounded to rupees with a ₹1 minimum. Delivery charges are excluded. Payments are simulated.</p>
       {shipments.map((sid) => (
         <Reveal key={sid} className="row">
           <button className="btn primary" disabled={busy} onClick={() => run(() => api.receive(sid), `${sid} received. Pickup codes sent to the households.`)}>Receive shipment {sid} ({packed.filter((r) => r.shipment === sid).length} parcels)</button>
@@ -466,7 +525,8 @@ function Parcels({ state, refresh, notify }) {
         <div className="panel tight">{waiting.map((r) => (
           <div className="req-block" key={r.id}>
             <div className="req-row">
-              <div className="grow"><b>{r.qty} × {r.name?.en}</b><span>{r.who} · pays {rs(r.quote.total - (r.deposit || 0))} now, deposit {rs(r.deposit || 0)} already paid</span></div>
+              <div className="grow"><b>{r.qty} × {r.name?.en}</b><span>{r.who} · {r.batch_id ? `${rs(r.quote.total)} paid at lock; nothing due at pickup` : `pays ${rs(r.quote.total - (r.deposit || 0))} now, deposit ${rs(r.deposit || 0)} already paid`}</span></div>
+              <span className="pill ok">{rs(r.pickup_commission)} commission on pickup</span>
             </div>
             <div className="req-quote">
               <input className="input" inputMode="numeric" placeholder="4-digit code" value={codes[r.id] || ''} onChange={(e) => setCodes({ ...codes, [r.id]: e.target.value.replace(/\D/g, '').slice(0, 4) })} aria-label={`Pickup code for ${r.who}`} />
@@ -476,7 +536,7 @@ function Parcels({ state, refresh, notify }) {
       </Reveal>}
       {done.length > 0 && <Reveal className="stack">
         <div className="eyebrow">Handed over</div>
-        <div className="panel tight">{done.map((r) => <div className="req-row" key={r.id}><div className="grow"><b>{r.qty} × {r.name?.en}</b><span>{r.who}</span></div><span className="pill ok">+{rs(r.commission)}</span></div>)}</div>
+        <div className="panel tight">{done.map((r) => <div className="req-row" key={r.id}><div className="grow"><b>{r.qty} × {r.name?.en}</b><span>{r.who}</span></div><span className="pill ok">+{rs(r.commission)} earned</span></div>)}</div>
       </Reveal>}
     </div>
   )

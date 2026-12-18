@@ -41,22 +41,29 @@ def data(store):
               for p in pooled]
     fc = [{"item": f["names"]["en"], "units": f["district_next_month"], "price": f["guaranteed_price"],
            "revenue": f["supplier_revenue"], "villages": len(f["villages"])} for f in forecast.build(True)]
-    groups = defaultdict(lambda: {"item": "", "households": set(), "units": 0, "agreed": 0, "prices": []})
+    groups = defaultdict(lambda: {"item": "", "households": set(), "units": 0, "agreed": set(), "prices": []})
     for r in snap["requests"]:
+        if r.get("batch_id"):
+            continue
         g = groups[r["name"]["en"].strip().lower()]
         g["item"] = g["item"] or r["name"]["en"]
         g["households"].add(r["hh"])
         g["units"] += r["qty"]
         if r["status"] in QUOTED:
-            g["agreed"] += 1
+            g["agreed"].add(r["hh"])
         if r.get("quote"):
             g["prices"].append(r["quote"]["unit_price"])
-    asked = sorted(({"item": g["item"], "households": len(g["households"]), "units": g["units"], "agreed": g["agreed"],
+    asked = sorted(({"item": g["item"], "households": len(g["households"]), "units": g["units"], "agreed": len(g["agreed"]),
                      "median_price": round(statistics.median(g["prices"])) if g["prices"] else None} for g in groups.values()),
                    key=lambda x: (-x["households"], -x["units"]))
     asked = [a if a["households"] >= k else {"item": None, "households": None, "units": None, "agreed": None, "median_price": None,
                                              "suppressed": SUPPRESSED.format(k=k)} for a in asked]
-    return {"cycle_status": snap["cycle"]["status"], "pooled": pooled, "forecast": fc, "asked": asked}
+    batch = snap["oil_batch"]
+    oil = next(p for p in pooled if p["item"] == "Sunflower Oil")
+    if oil.get("suppressed"):
+        batch = None
+    return {"cycle_status": snap["cycle"]["status"], "village": snap["cycle"]["village"], "oil_batch": batch,
+            "pooled": pooled, "forecast": fc, "asked": asked}
 
 
 def _cell(row, key, fmt=lambda v: v):
@@ -74,13 +81,29 @@ def _table(head, rows):
 
 
 def render(d):
-    pooled = _table(["Item", "Supplier", "Committed units", "Interest only", "Clearing price", "Next tier", "Households"],
+    batch = d["oil_batch"]
+    shipment = ""
+    if batch:
+        stage = {"READY": "Paid at lock · awaiting city shop", "ORDERED": "Prepared by city shop",
+                 "PACKED": "In transit", "AT_VILLAGE": "At kirana · pickup underway", "DELIVERED": "Picked up"}
+        shipment = (
+            "<h2>Sunflower oil · locked village order</h2>"
+            "<p>The same batch follows the city shop, shipment and kirana handover. Payments are simulated.</p>"
+            '<div class="wrap">' +
+            _table(["Batch", "Village", "Paid packs", "Group price", "Shipment", "Stage", "Picked up"],
+                   [[batch["id"], batch["village"], batch["units"], _rs(batch["unit_price"]),
+                     batch.get("shipment", "—"), stage[batch["status"]], f'{batch["picked_up_units"]} / {batch["units"]} packs']]) +
+            "</div><p>" +
+            f'Wholesale order {_rs(batch["wholesale"])} · platform fee {_rs(batch["platform_fee"])} · '
+            f'supplier proceeds {_rs(batch["supplier_net"])} after fee, before production costs.</p>'
+        )
+    pooled = _table(["Item", "Supplier", "Committed units", "Interest only", "Current tier price", "Next tier", "Households"],
                     [[p["item"], p["supplier"], _cell(p, "committed"), _cell(p, "interest"), _rs(p["price"]),
                       f"{p['next_min']} units at {_rs(p['next_price'])}" if p["next_min"] else "Best tier reached", _cell(p, "households")]
                      for p in d["pooled"]])
-    fc = _table(["Item", "Next month, district", "Price you could guarantee", "Pre-paid volume"],
+    fc = _table(["Item", "Estimated units next month", "Indicative tier price", "Estimated sales value"],
                 [[f["item"], f"{f['units']} units across {f['villages']} villages", _rs(f["price"]), _rs(f["revenue"])] for f in d["forecast"]])
-    asked = _table(["Asked for", "Households", "Units", "Price agreed by", "Typical quote"],
+    asked = _table(["Requested product", "Households asking", "Units requested", "Households that accepted a quote", "Typical quote per unit"],
                    [[a["item"] or "Other request", _cell(a, "households"), _cell(a, "units"),
                      _cell(a, "agreed", lambda v: f"{v} household(s)"), _cell(a, "median_price", _rs)] for a in d["asked"]])
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -92,16 +115,21 @@ h1{{font-size:30px;margin:0 0 6px}} h2{{font-size:18px;margin:38px 0 4px}} p{{co
 .wrap{{overflow-x:auto;border:1px solid var(--line);border-radius:14px}}
 table{{border-collapse:collapse;width:100%;font-size:14px}} th,td{{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);white-space:nowrap}}
 th{{color:var(--mute);font-weight:500}} tr:last-child td{{border:0}} .tag{{color:var(--p)}}
+.nav{{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px;color:var(--mute);font-size:14px}}
+.nav a{{color:#c6adff}} .eyebrow{{color:#c6adff;font-size:13px;font-weight:650}}
 </style></head><body><main>
+<div class="nav"><a href="/">← Back to Gaon Mandi</a><span>Demo data · Read-only</span></div>
+<div class="eyebrow">{html.escape(d["village"])} · {html.escape(d["cycle_status"].lower().capitalize())} buying cycle</div>
 <h1>Gaon Mandi <span class="tag">demand desk</span></h1>
-<p>For brands and distributors. Read-only, no login. Demand here is paid-for commitment, so you can plan on it.</p>
+<p>See what households asked for, what they committed to buy this cycle, and what they may need next month.</p>
+{shipment}
+<h2>Requested products outside the catalogue</h2>
+<p>Use these requests to spot demand for products a village shop might not carry. A household that accepts a quote is taking the next step towards purchase.</p>
+<div class="wrap">{asked}</div>
 <h2>Committed this cycle</h2>
-<p>Only units backed by a refundable deposit count. Interest without a deposit is shown separately and never moves the price.</p>
+<p>Commitments are backed by deposits. On an open cycle the balance is still due. Interest counts separately and never moves the price.</p>
 <div class="wrap">{pooled}</div>
 <h2>Forecast for next month</h2>
-<p>Weighted level plus trend with a festival uplift. Built on illustrative demo history until real cycles accumulate.</p>
+<p>Estimates based on illustrative buying history. Estimated sales value is forecast units multiplied by the indicative tier price.</p>
 <div class="wrap">{fc}</div>
-<h2>Asked for, not stocked</h2>
-<p>Things villagers asked for outside the staples, and what a city shop quoted. This is the long tail nobody has recorded before.</p>
-<div class="wrap">{asked}</div>
 </main></body></html>"""
